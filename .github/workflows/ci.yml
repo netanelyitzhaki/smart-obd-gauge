@@ -1,4 +1,4 @@
-name: Host Unit Tests & Sanitizers
+name: Host Unit Tests & ESP32-S3 Build
 
 on:
   push:
@@ -8,9 +8,27 @@ on:
 
 jobs:
   unit-tests:
+    name: Host Unit Tests (ASan & UBSan)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run OBD protocol unit tests with ASan & UBSan
+      - name: Run C11 unit & integration tests
         run: make test
+
+  firmware-build:
+    name: ESP32-S3 Firmware Build (ESP-IDF)
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v5.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build ESP32-S3 firmware and report memory footprint
+        shell: bash
+        run: |
+          source "$IDF_PATH/export.sh"
+          cd firmware
+          idf.py set-target esp32s3
+          idf.py build
+          idf.py size

@@ -55,3 +55,6 @@ dkms.conf
 *.dwo
 # Build artifacts
 build/
+# ESP-IDF generated config
+firmware/sdkconfig
+firmware/sdkconfig.old
