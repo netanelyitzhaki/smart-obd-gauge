@@ -47,8 +47,6 @@ typedef struct {
     float coolant_c;
     float map_kpa;
     float boost_bar;
-    float rpm;
-    float voltage_v;
 
     /* Screen 2: Diagnostics */
     float stft_pct;
