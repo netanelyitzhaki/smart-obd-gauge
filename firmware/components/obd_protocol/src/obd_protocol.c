@@ -1,12 +1,32 @@
 #include "obd_protocol.h"
 
 #define OBD_MODE_CURRENT_DATA  0x01U
+#define OBD_MODE_STORED_DTCS   0x03U
+#define OBD_MODE_CLEAR_DTCS    0x04U
+
 #define OBD_RESP_CURRENT_DATA  0x41U
 #define OBD_RESP_STORED_DTCS   0x43U
+#define OBD_RESP_CLEAR_DTCS    0x44U
+
 #define OBD_PADDING_BYTE       0x55U
 
 static bool is_valid_response_id(uint32_t id) {
     return (id >= OBD_CAN_RESP_MIN_ID) && (id <= OBD_CAN_RESP_MAX_ID);
+}
+
+static obd_status_t build_mode_only_request(uint8_t mode, obd_can_frame_t *out_frame) {
+    if (out_frame == NULL) {
+        return OBD_ERR_NULL_ARG;
+    }
+
+    out_frame->id = OBD_CAN_REQ_ID;
+    out_frame->dlc = OBD_CAN_MAX_DLC;
+    out_frame->data[0] = 0x01U; /* ISO 15765-4 Single Frame, 1 payload byte */
+    out_frame->data[1] = mode;
+    for (size_t i = 2U; i < OBD_CAN_MAX_DLC; ++i) {
+        out_frame->data[i] = OBD_PADDING_BYTE;
+    }
+    return OBD_OK;
 }
 
 obd_status_t obd_build_pid_request(obd_pid_t pid, obd_can_frame_t *out_frame) {
@@ -19,10 +39,18 @@ obd_status_t obd_build_pid_request(obd_pid_t pid, obd_can_frame_t *out_frame) {
     out_frame->data[0] = 0x02U; /* ISO 15765-4 Single Frame, 2 payload bytes */
     out_frame->data[1] = OBD_MODE_CURRENT_DATA;
     out_frame->data[2] = (uint8_t)pid;
-    for (size_t i = 3; i < OBD_CAN_MAX_DLC; ++i) {
+    for (size_t i = 3U; i < OBD_CAN_MAX_DLC; ++i) {
         out_frame->data[i] = OBD_PADDING_BYTE;
     }
     return OBD_OK;
+}
+
+obd_status_t obd_build_mode03_request(obd_can_frame_t *out_frame) {
+    return build_mode_only_request(OBD_MODE_STORED_DTCS, out_frame);
+}
+
+obd_status_t obd_build_mode04_request(obd_can_frame_t *out_frame) {
+    return build_mode_only_request(OBD_MODE_CLEAR_DTCS, out_frame);
 }
 
 obd_status_t obd_decode_pid_response(const obd_can_frame_t *frame,
@@ -49,9 +77,19 @@ obd_status_t obd_decode_pid_response(const obd_can_frame_t *frame,
     const uint8_t a = frame->data[3];
 
     switch ((obd_pid_t)pid) {
+        case OBD_PID_ENGINE_LOAD:
+        case OBD_PID_THROTTLE_POS:
+            *out_value = ((float)a * 100.0f) / 255.0f;
+            break;
+
         case OBD_PID_COOLANT_TEMP:
         case OBD_PID_INTAKE_TEMP:
             *out_value = (float)((int)a - 40);
+            break;
+
+        case OBD_PID_STFT_BANK1:
+        case OBD_PID_LTFT_BANK1:
+            *out_value = ((float)((int)a - 128) * 100.0f) / 128.0f;
             break;
 
         case OBD_PID_MAP_KPA:
@@ -131,11 +169,32 @@ obd_status_t obd_decode_mode03_single_frame(const obd_can_frame_t *frame,
         return OBD_ERR_BUFFER_TOO_SMALL;
     }
 
-    for (size_t i = 0; i < num_dtcs; ++i) {
+    for (size_t i = 0U; i < num_dtcs; ++i) {
         const size_t offset = 3U + (2U * i);
         (void)obd_decode_dtc_bytes(frame->data[offset], frame->data[offset + 1U], &out_dtcs[i]);
     }
 
     *out_count = num_dtcs;
     return OBD_OK;
+}
+
+bool obd_is_mode04_ack(const obd_can_frame_t *frame) {
+    if (frame == NULL) {
+        return false;
+    }
+
+    if (!is_valid_response_id(frame->id) || frame->dlc < 2U || frame->dlc > OBD_CAN_MAX_DLC) {
+        return false;
+    }
+
+    const uint8_t pci_len = frame->data[0];
+    if (pci_len < 1U || pci_len > 7U || (uint8_t)(pci_len + 1U) > frame->dlc) {
+        return false;
+    }
+
+    return frame->data[1] == OBD_RESP_CLEAR_DTCS;
+}
+
+float obd_map_to_boost_bar(float map_kpa, float baro_kpa) {
+    return (map_kpa - baro_kpa) / 100.0f;
 }
