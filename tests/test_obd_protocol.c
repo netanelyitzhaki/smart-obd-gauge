@@ -9,16 +9,30 @@ static bool float_near(float a, float b, float eps) {
     return (diff >= -eps) && (diff <= eps);
 }
 
-static void test_build_request(void) {
+static void test_build_requests(void) {
     obd_can_frame_t req;
+
+    /* Mode 01 PID request */
     assert(obd_build_pid_request(OBD_PID_ENGINE_RPM, &req) == OBD_OK);
     assert(req.id == OBD_CAN_REQ_ID);
     assert(req.dlc == 8U);
     assert(req.data[0] == 0x02U && req.data[1] == 0x01U && req.data[2] == 0x0CU);
     assert(obd_build_pid_request(OBD_PID_ENGINE_RPM, NULL) == OBD_ERR_NULL_ARG);
+
+    /* Mode 03 read DTCs request */
+    assert(obd_build_mode03_request(&req) == OBD_OK);
+    assert(req.id == OBD_CAN_REQ_ID && req.dlc == 8U);
+    assert(req.data[0] == 0x01U && req.data[1] == 0x03U && req.data[2] == 0x55U);
+    assert(obd_build_mode03_request(NULL) == OBD_ERR_NULL_ARG);
+
+    /* Mode 04 clear DTCs request */
+    assert(obd_build_mode04_request(&req) == OBD_OK);
+    assert(req.id == OBD_CAN_REQ_ID && req.dlc == 8U);
+    assert(req.data[0] == 0x01U && req.data[1] == 0x04U && req.data[2] == 0x55U);
+    assert(obd_build_mode04_request(NULL) == OBD_ERR_NULL_ARG);
 }
 
-static void test_decode_pids(void) {
+static void test_decode_driving_pids(void) {
     obd_pid_t pid;
     float val = 0.0f;
 
@@ -32,6 +46,15 @@ static void test_decode_pids(void) {
     assert(obd_decode_pid_response(&f_cold, &pid, &val) == OBD_OK);
     assert(float_near(val, -40.0f, 0.01f));
 
+    /* MAP: 0x91 (145 kPa) */
+    const obd_can_frame_t f_map = {0x7E8U, 8U, {0x03, 0x41, 0x0B, 0x91, 0x55, 0x55, 0x55, 0x55}};
+    assert(obd_decode_pid_response(&f_map, &pid, &val) == OBD_OK);
+    assert(pid == OBD_PID_MAP_KPA && float_near(val, 145.0f, 0.01f));
+
+    /* Boost helper: positive boost and vacuum */
+    assert(float_near(obd_map_to_boost_bar(221.325f, OBD_STD_BARO_KPA), 1.2f, 0.005f));
+    assert(float_near(obd_map_to_boost_bar(31.325f, OBD_STD_BARO_KPA), -0.7f, 0.005f));
+
     /* RPM: 0x3200 (12800) / 4 = 3200 RPM */
     const obd_can_frame_t f_rpm = {0x7E8U, 8U, {0x04, 0x41, 0x0C, 0x32, 0x00, 0x55, 0x55, 0x55}};
     assert(obd_decode_pid_response(&f_rpm, &pid, &val) == OBD_OK);
@@ -43,10 +66,45 @@ static void test_decode_pids(void) {
     assert(pid == OBD_PID_MODULE_VOLT && float_near(val, 14.2f, 0.001f));
 }
 
-static void test_decode_dtcs(void) {
+static void test_decode_diagnostics_pids(void) {
+    obd_pid_t pid;
+    float val = 0.0f;
+
+    /* STFT: 0x82 (130) -> ((130 - 128) * 100) / 128 = +1.5625% */
+    const obd_can_frame_t f_stft = {0x7E8U, 8U, {0x03, 0x41, 0x06, 0x82, 0x55, 0x55, 0x55, 0x55}};
+    assert(obd_decode_pid_response(&f_stft, &pid, &val) == OBD_OK);
+    assert(pid == OBD_PID_STFT_BANK1 && float_near(val, 1.5625f, 0.001f));
+
+    /* LTFT: 0x7F (127) -> ((127 - 128) * 100) / 128 = -0.78125% */
+    const obd_can_frame_t f_ltft = {0x7E8U, 8U, {0x03, 0x41, 0x07, 0x7F, 0x55, 0x55, 0x55, 0x55}};
+    assert(obd_decode_pid_response(&f_ltft, &pid, &val) == OBD_OK);
+    assert(pid == OBD_PID_LTFT_BANK1 && float_near(val, -0.78125f, 0.001f));
+
+    /* Fuel trim minimum edge: 0x00 -> -100.0% */
+    const obd_can_frame_t f_trim_min = {0x7E8U, 8U, {0x03, 0x41, 0x06, 0x00, 0x55, 0x55, 0x55, 0x55}};
+    assert(obd_decode_pid_response(&f_trim_min, &pid, &val) == OBD_OK);
+    assert(float_near(val, -100.0f, 0.01f));
+
+    /* Engine Load: 0x6B (107) -> 107 * 100 / 255 = 41.96% */
+    const obd_can_frame_t f_load = {0x7E8U, 8U, {0x03, 0x41, 0x04, 0x6B, 0x55, 0x55, 0x55, 0x55}};
+    assert(obd_decode_pid_response(&f_load, &pid, &val) == OBD_OK);
+    assert(pid == OBD_PID_ENGINE_LOAD && float_near(val, 41.96f, 0.05f));
+
+    /* Throttle Position: 0xFF (255) -> 100.0% */
+    const obd_can_frame_t f_tps = {0x7E8U, 8U, {0x03, 0x41, 0x11, 0xFF, 0x55, 0x55, 0x55, 0x55}};
+    assert(obd_decode_pid_response(&f_tps, &pid, &val) == OBD_OK);
+    assert(pid == OBD_PID_THROTTLE_POS && float_near(val, 100.0f, 0.01f));
+
+    /* Intake Air Temp: 0x4A (74) - 40 = 34 C */
+    const obd_can_frame_t f_iat = {0x7E8U, 8U, {0x03, 0x41, 0x0F, 0x4A, 0x55, 0x55, 0x55, 0x55}};
+    assert(obd_decode_pid_response(&f_iat, &pid, &val) == OBD_OK);
+    assert(pid == OBD_PID_INTAKE_TEMP && float_near(val, 34.0f, 0.01f));
+}
+
+static void test_decode_dtcs_and_clear_ack(void) {
     const obd_can_frame_t f_dtcs = {0x7E8U, 8U, {0x06, 0x43, 0x02, 0x01, 0x71, 0x03, 0x00, 0x55}};
     obd_dtc_t dtcs[2];
-    size_t count = 0;
+    size_t count = 0U;
 
     assert(obd_decode_mode03_single_frame(&f_dtcs, dtcs, 2U, &count) == OBD_OK);
     assert(count == 2U);
@@ -56,6 +114,16 @@ static void test_decode_dtcs(void) {
     obd_dtc_t u_code;
     assert(obd_decode_dtc_bytes(0xC1U, 0x00U, &u_code) == OBD_OK);
     assert(strcmp(u_code.code, "U0100") == 0);
+
+    /* Mode 04 clear confirmation (0x44) */
+    const obd_can_frame_t f_ack = {0x7E8U, 8U, {0x01, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55}};
+    const obd_can_frame_t f_nrc = {0x7E8U, 8U, {0x03, 0x7F, 0x04, 0x22, 0x55, 0x55, 0x55, 0x55}};
+    const obd_can_frame_t f_bad_dlc = {0x7E8U, 1U, {0x01, 0x44, 0, 0, 0, 0, 0, 0}};
+
+    assert(obd_is_mode04_ack(&f_ack) == true);
+    assert(obd_is_mode04_ack(&f_nrc) == false);
+    assert(obd_is_mode04_ack(&f_bad_dlc) == false);
+    assert(obd_is_mode04_ack(NULL) == false);
 }
 
 static void test_error_cases(void) {
@@ -76,9 +144,10 @@ static void test_error_cases(void) {
 }
 
 int main(void) {
-    test_build_request();
-    test_decode_pids();
-    test_decode_dtcs();
+    test_build_requests();
+    test_decode_driving_pids();
+    test_decode_diagnostics_pids();
+    test_decode_dtcs_and_clear_ack();
     test_error_cases();
     printf("[PASS] All obd_protocol unit tests passed!\n");
     return 0;
