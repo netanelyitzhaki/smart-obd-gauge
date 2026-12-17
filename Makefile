@@ -10,8 +10,7 @@ TARGET  := $(BUILD)/test_obd_protocol
 all: test
 
 $(TARGET):$(SRC) firmware/components/obd_protocol/include/obd_protocol.h
-	@mkdir -p $(BUILD)$(CC) $(CFLAGS)$(INC) $(SRC) -o$(TARGET)
-
+	@mkdir -p $(BUILD)
 test: $(TARGET)
 	./$(TARGET)
 
