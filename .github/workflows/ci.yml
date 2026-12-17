@@ -12,12 +12,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build and run OBD protocol unit tests with ASan & UBSan
-        run: |
-          gcc -std=c11 -Wall -Wextra -Werror -pedantic \
-            -fsanitize=address,undefined -g \
-            -Ifirmware/components/obd_protocol/include \
-            firmware/components/obd_protocol/src/obd_protocol.c \
-            tests/test_obd_protocol.c \
-            -o build_tests
-          ./build_tests
+      - name: Run OBD protocol unit tests with ASan & UBSan
+        run: make test
