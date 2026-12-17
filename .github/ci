@@ -1,0 +1,23 @@
+name: Host Unit Tests & Sanitizers
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and run OBD protocol unit tests with ASan & UBSan
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -pedantic \
+            -fsanitize=address,undefined -g \
+            -Ifirmware/components/obd_protocol/include \
+            firmware/components/obd_protocol/src/obd_protocol.c \
+            tests/test_obd_protocol.c \
+            -o build_tests
+          ./build_tests
