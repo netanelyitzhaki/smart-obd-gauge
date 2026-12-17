@@ -4,6 +4,9 @@
 /* 1 = Run against Mock ECU on the bench; 0 = Use real CAN TWAI bus in vehicle */
 #define APP_USE_MOCK_ECU            1
 
+/* 1 = Auto-cycle between the 3 screens and Day/Night mode every 5s on the bench */
+#define APP_DEMO_AUTO_CYCLE_SCREENS 1
+
 /* 0 = Log sleep trigger on bench without cutting USB serial; 1 = Enter real Deep Sleep */
 #define APP_ENABLE_REAL_DEEP_SLEEP  0
 

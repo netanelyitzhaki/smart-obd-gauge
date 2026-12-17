@@ -60,10 +60,19 @@ static void test_decode_driving_pids(void) {
     assert(obd_decode_pid_response(&f_rpm, &pid, &val) == OBD_OK);
     assert(pid == OBD_PID_ENGINE_RPM && float_near(val, 3200.0f, 0.01f));
 
-    /* Voltage: 0x3778 (14200 mV) = 14.2V */
-    const obd_can_frame_t f_volt = {0x7E8U, 8U, {0x04, 0x41, 0x42, 0x37, 0x78, 0x55, 0x55, 0x55}};
-    assert(obd_decode_pid_response(&f_volt, &pid, &val) == OBD_OK);
-    assert(pid == OBD_PID_MODULE_VOLT && float_near(val, 14.2f, 0.001f));
+    /* Vehicle Speed: 0x64 (100 km/h) */
+    const obd_can_frame_t f_spd = {0x7E8U, 8U, {0x03, 0x41, 0x0D, 0x64, 0x55, 0x55, 0x55, 0x55}};
+    assert(obd_decode_pid_response(&f_spd, &pid, &val) == OBD_OK);
+    assert(pid == OBD_PID_VEHICLE_SPEED && float_near(val, 100.0f, 0.01f));
+
+    /* Gear estimator: Neutral, Gears 1..5, and coasting */
+    assert(obd_estimate_gear(850.0f, 0.0f) == 0U);
+    assert(obd_estimate_gear(3900.0f, 30.0f) == 1U);
+    assert(obd_estimate_gear(3600.0f, 50.0f) == 2U);
+    assert(obd_estimate_gear(4850.0f, 100.0f) == 3U);
+    assert(obd_estimate_gear(3240.0f, 90.0f) == 4U);
+    assert(obd_estimate_gear(2800.0f, 100.0f) == 5U);
+    assert(obd_estimate_gear(850.0f, 90.0f) == 0U);
 }
 
 static void test_decode_diagnostics_pids(void) {

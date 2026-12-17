@@ -1,5 +1,8 @@
 #include "app_config.h"
 #include "obd_telemetry.h"
+#include "ui_display.h"
+#include "ui_screens.h"
+#include "ui_state.h"
 
 #if APP_USE_MOCK_ECU
 #include "obd_transport_mock.h"
@@ -15,7 +18,6 @@
 
 static const char *TAG = "obd_gauge";
 
-/* Two independent size-1 Mailboxes (xQueueOverwrite) so consumers never steal frames */
 static QueueHandle_t s_ui_mailbox = NULL;
 static QueueHandle_t s_power_mailbox = NULL;
 
@@ -64,27 +66,55 @@ static void obd_poller_task(void *arg) {
 static void ui_task(void *arg) {
     (void)arg;
 
-    obd_telemetry_snapshot_t snap;
-    uint32_t last_printed_seq = 0U;
+    const ui_display_config_t disp_cfg = {
+        .mosi_gpio = PIN_TFT_MOSI,
+        .sclk_gpio = PIN_TFT_SCLK,
+        .miso_gpio = PIN_TFT_MISO,
+        .cs_gpio = PIN_TFT_CS,
+        .dc_gpio = PIN_TFT_DC,
+        .rst_gpio = PIN_TFT_RST,
+        .bl_gpio = PIN_TFT_BL_PWM,
+        .lvgl_task_stack = TASK_UI_STACK,
+        .lvgl_task_prio = TASK_UI_PRIO,
+        .lvgl_task_core = TASK_UI_CORE
+    };
 
-    ESP_LOGI(TAG, "UI task started on core %d (LVGL placeholder)", xPortGetCoreID());
+    if (ui_display_init(&disp_cfg) != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to initialize ILI9341 / LVGL display");
+        vTaskDelete(NULL);
+    }
+
+    ui_state_t ui_state;
+    ui_state_init(&ui_state);
+
+    if (ui_display_lock(0)) {
+        ui_screens_init();
+        ui_display_unlock();
+    }
+
+    ESP_LOGI(TAG, "Motorsport LVGL UI running on core %d", xPortGetCoreID());
+
+    obd_telemetry_snapshot_t snap;
+#if APP_USE_MOCK_ECU && APP_DEMO_AUTO_CYCLE_SCREENS
+    TickType_t last_cycle = xTaskGetTickCount();
+#endif
 
     while (true) {
-        if (xQueueReceive(s_ui_mailbox, &snap, pdMS_TO_TICKS(TASK_UI_PERIOD_MS)) == pdTRUE) {
-            /* Log once every 10 samples (~1 Hz) until ILI9341 + LVGL is wired */
-            if (snap.sample_seq != last_printed_seq && (snap.sample_seq % 10U) == 0U) {
-                last_printed_seq = snap.sample_seq;
-                ESP_LOGI(TAG,
-                         "[UI] RPM=%.0f | Boost=%.2f BAR | Coolant=%.1f C | Volt=%.2f V | DTCs=%u | Alerts=0x%02X",
-                         snap.rpm,
-                         snap.boost_bar,
-                         snap.coolant_c,
-                         snap.voltage_v,
-                         (unsigned)snap.dtc_count,
-                         snap.alert_flags);
+        if (xQueueReceive(s_ui_mailbox, &snap, pdMS_TO_TICKS(100)) == pdTRUE) {
+#if APP_USE_MOCK_ECU && APP_DEMO_AUTO_CYCLE_SCREENS
+            if ((xTaskGetTickCount() - last_cycle) >= pdMS_TO_TICKS(5000)) {
+                ui_state_next_screen(&ui_state);
+                if (ui_state.active_screen == UI_SCREEN_DRIVING) {
+                    ui_state_toggle_theme(&ui_state);
+                }
+                last_cycle = xTaskGetTickCount();
+            }
+#endif
+            if (ui_display_lock(50)) {
+                ui_screens_render(&snap, &ui_state);
+                ui_display_unlock();
             }
         }
-        /* Future step: lv_timer_handler() runs here every ~33 ms */
     }
 }
 
@@ -101,6 +131,7 @@ static void power_mgr_task(void *arg) {
             if (snap.link_state == OBD_LINK_ECU_ASLEEP) {
                 if (!sleep_logged) {
                     ESP_LOGW(TAG, "ECU asleep detected -> preparing Deep Sleep");
+                    ui_display_set_backlight(false);
                     sleep_logged = true;
                 }
 #if APP_ENABLE_REAL_DEEP_SLEEP
@@ -108,7 +139,10 @@ static void power_mgr_task(void *arg) {
                 esp_deep_sleep_start();
 #endif
             } else {
-                sleep_logged = false;
+                if (sleep_logged) {
+                    ui_display_set_backlight(true);
+                    sleep_logged = false;
+                }
             }
         }
     }
@@ -131,9 +165,9 @@ void app_main(void) {
 
     xTaskCreatePinnedToCore(ui_task,
                             "ui_task",
-                            TASK_UI_STACK,
+                            4096,
                             NULL,
-                            TASK_UI_PRIO,
+                            TASK_UI_PRIO - 1,
                             NULL,
                             TASK_UI_CORE);
 

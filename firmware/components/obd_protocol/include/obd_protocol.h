@@ -26,6 +26,7 @@ typedef enum {
     OBD_PID_LTFT_BANK1   = 0x07, /* %:     ((A - 128) * 100) / 128 */
     OBD_PID_MAP_KPA      = 0x0B, /* kPa:   A */
     OBD_PID_ENGINE_RPM   = 0x0C, /* RPM:   ((A * 256) + B) / 4 */
+    OBD_PID_VEHICLE_SPEED = 0x0D, /* km/h:  A */
     OBD_PID_INTAKE_TEMP  = 0x0F, /* deg C: A - 40 */
     OBD_PID_THROTTLE_POS = 0x11, /* %:     (A * 100) / 255 */
     OBD_PID_MODULE_VOLT  = 0x42  /* Volts: ((A * 256) + B) / 1000 */
@@ -59,5 +60,8 @@ obd_status_t obd_decode_mode03_single_frame(const obd_can_frame_t *frame,
 bool obd_is_mode04_ack(const obd_can_frame_t *frame);
 
 float obd_map_to_boost_bar(float map_kpa, float baro_kpa);
+
+/* Returns 0 for Neutral/Coasting, or 1..5 for estimated forward gear */
+uint8_t obd_estimate_gear(float rpm, float speed_kmh);
 
 #endif /* OBD_PROTOCOL_H */

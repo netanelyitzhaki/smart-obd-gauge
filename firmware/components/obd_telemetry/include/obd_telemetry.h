@@ -40,6 +40,10 @@ typedef struct {
 
 typedef struct {
     /* Screen 1: Driving */
+    float rpm;
+    float speed_kmh;
+    uint8_t gear; /* 0 = N, 1..5 = Gear */
+    float voltage_v;
     float coolant_c;
     float map_kpa;
     float boost_bar;

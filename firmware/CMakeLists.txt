@@ -1,3 +1,5 @@
-cmake_minimum_required(VERSION 3.16)
-include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(smart_obd_gauge)
+idf_component_register(
+    SRCS "main.c"
+    INCLUDE_DIRS "."
+    REQUIRES obd_protocol obd_transport obd_telemetry ui_lvgl
+)

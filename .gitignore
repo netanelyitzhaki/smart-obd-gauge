@@ -58,3 +58,5 @@ build/
 # ESP-IDF generated config
 firmware/sdkconfig
 firmware/sdkconfig.old
+# ESP-IDF managed components
+firmware/managed_components/

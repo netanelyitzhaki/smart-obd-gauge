@@ -58,8 +58,13 @@ static bool poll_single_pid(obd_poller_t *poller, obd_pid_t pid) {
             poller->snapshot.map_kpa = value;
             poller->snapshot.boost_bar = obd_map_to_boost_bar(value, poller->config.baro_kpa);
             break;
-        case OBD_PID_ENGINE_RPM:
+       case OBD_PID_ENGINE_RPM:
             poller->snapshot.rpm = value;
+            poller->snapshot.gear = obd_estimate_gear(poller->snapshot.rpm, poller->snapshot.speed_kmh);
+            break;
+        case OBD_PID_VEHICLE_SPEED:
+            poller->snapshot.speed_kmh = value;
+            poller->snapshot.gear = obd_estimate_gear(poller->snapshot.rpm, poller->snapshot.speed_kmh);
             break;
         case OBD_PID_INTAKE_TEMP:
             poller->snapshot.intake_c = value;
@@ -114,6 +119,7 @@ obd_telemetry_status_t obd_poller_init(obd_poller_t *poller,
 obd_telemetry_status_t obd_poller_step(obd_poller_t *poller) {
     static const obd_pid_t FAST_PIDS[] = {
         OBD_PID_ENGINE_RPM,
+        OBD_PID_VEHICLE_SPEED,
         OBD_PID_MAP_KPA,
         OBD_PID_THROTTLE_POS
     };

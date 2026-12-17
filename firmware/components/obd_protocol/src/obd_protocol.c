@@ -92,7 +92,8 @@ obd_status_t obd_decode_pid_response(const obd_can_frame_t *frame,
             *out_value = ((float)((int)a - 128) * 100.0f) / 128.0f;
             break;
 
-        case OBD_PID_MAP_KPA:
+       case OBD_PID_MAP_KPA:
+        case OBD_PID_VEHICLE_SPEED:
             *out_value = (float)a;
             break;
 
@@ -197,4 +198,28 @@ bool obd_is_mode04_ack(const obd_can_frame_t *frame) {
 
 float obd_map_to_boost_bar(float map_kpa, float baro_kpa) {
     return (map_kpa - baro_kpa) / 100.0f;
+}
+
+uint8_t obd_estimate_gear(float rpm, float speed_kmh) {
+    if (speed_kmh < 3.0f || rpm < 500.0f) {
+        return 0U; /* Stopped or engine off -> Neutral */
+    }
+
+    const float ratio = rpm / speed_kmh; /* RPM per km/h */
+    if (ratio > 190.0f || ratio < 20.0f) {
+        return 0U; /* Clutch pressed / coasting in neutral */
+    }
+    if (ratio >= 98.0f) {
+        return 1U;
+    }
+    if (ratio >= 59.0f) {
+        return 2U;
+    }
+    if (ratio >= 41.0f) {
+        return 3U;
+    }
+    if (ratio >= 31.5f) {
+        return 4U;
+    }
+    return 5U;
 }

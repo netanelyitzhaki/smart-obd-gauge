@@ -70,7 +70,11 @@ static void handle_mode01(obd_mock_ecu_t *ecu, uint8_t pid) {
             resp.data[4] = (uint8_t)(raw & 0xFFU);
             break;
         }
-
+        case OBD_PID_VEHICLE_SPEED:
+            resp.data[0] = 0x03U;
+            resp.data[3] = clamp_u8(ecu->speed_kmh);
+            break;
+        
         case OBD_PID_INTAKE_TEMP:
             resp.data[0] = 0x03U;
             resp.data[3] = clamp_u8(ecu->intake_c + 40.0f);
@@ -193,6 +197,7 @@ void obd_mock_ecu_init(obd_mock_ecu_t *ecu, obd_transport_t *out_transport) {
     ecu->coolant_c = 91.0f;
     ecu->map_kpa = 145.0f;
     ecu->rpm = 3200.0f;
+    ecu->speed_kmh = 66.0f; /* 3200 / 66 ~= 48.5 RPM/(km/h) -> Gear 3 */
     ecu->intake_c = 34.0f;
     ecu->voltage_v = 14.2f;
     ecu->engine_load_pct = 42.0f;
@@ -223,6 +228,7 @@ void obd_mock_ecu_step(obd_mock_ecu_t *ecu, uint32_t tick) {
     const uint32_t ramp = (phase <= 10U) ? phase : (20U - phase); /* 0..10..0 */
 
     ecu->rpm = 850.0f + ((float)ramp * 400.0f);          /* 850 .. 4850 RPM */
+    ecu->speed_kmh = (float)ramp * 10.0f; /* 0..100 km/h -> steps through N, 1, 2, 3 */
     ecu->map_kpa = 35.0f + ((float)ramp * 18.0f);        /* 35 .. 215 kPa */
     ecu->throttle_pct = 12.0f + ((float)ramp * 7.5f);    /* 12% .. 87% */
     ecu->engine_load_pct = 20.0f + ((float)ramp * 7.0f); /* 20% .. 90% */

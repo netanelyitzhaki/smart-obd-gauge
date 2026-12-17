@@ -14,6 +14,7 @@ typedef struct {
     float coolant_c;
     float map_kpa;
     float rpm;
+    float speed_kmh;
     float intake_c;
     float voltage_v;
     float engine_load_pct;
