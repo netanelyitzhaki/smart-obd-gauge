@@ -35,6 +35,12 @@
 /* Battery Voltage Divider (ADC1_CH0) */
 #define PIN_BATT_ADC                1
 
+/* Battery Voltage Divider (100k / 22k scales 16V -> ~2.88V safely inside ADC range) */
+#define BATT_DIVIDER_R_TOP_OHM      100000.0f
+#define BATT_DIVIDER_R_BOT_OHM      22000.0f
+#define BATT_PRESENT_MIN_V          5.0f   /* Ignore 0V ADC on USB bench power */
+#define BATT_LOW_SLEEP_CUTOFF_V     11.6f
+
 /* FreeRTOS Task Configuration */
 #define TASK_POLLER_STACK           4096
 #define TASK_POLLER_PRIO            5

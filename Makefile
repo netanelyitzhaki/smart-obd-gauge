@@ -1,18 +1,22 @@
-CC            := gcc
-CFLAGS        := -std=c11 -Wall -Wextra -Werror -pedantic -g -fsanitize=address,undefined
-INC           := -Ifirmware/components/obd_protocol/include \
-                 -Ifirmware/components/obd_transport/include \
-                 -Ifirmware/components/obd_telemetry/include \
-                 -Ifirmware/components/ui_lvgl/include
-PROTO_SRC     := firmware/components/obd_protocol/src/obd_protocol.c
-TRANSPORT_SRC := firmware/components/obd_transport/src/obd_transport.c firmware/components/obd_transport/src/obd_transport_mock.c
-TELEM_SRC     := firmware/components/obd_telemetry/src/obd_telemetry.c
-UI_STATE_SRC  := firmware/components/ui_lvgl/src/ui_state.c
-BUILD         := build
-T_PROTO       := $(BUILD)/test_obd_protocol
-T_TRANS       := $(BUILD)/test_obd_transport
-T_TELEM       := $(BUILD)/test_obd_telemetry
-T_UI          := $(BUILD)/test_ui_state
+CC             := gcc
+CFLAGS         := -std=c11 -Wall -Wextra -Werror -pedantic -g -fsanitize=address,undefined
+LDFLAGS        := -lm
+INC            := -Ifirmware/components/obd_protocol/include \
+                  -Ifirmware/components/obd_transport/include \
+                  -Ifirmware/components/obd_telemetry/include \
+                  -Ifirmware/components/ui_lvgl/include \
+                  -Ifirmware/components/board_drivers/include
+PROTO_SRC      := firmware/components/obd_protocol/src/obd_protocol.c
+TRANSPORT_SRC  := firmware/components/obd_transport/src/obd_transport.c firmware/components/obd_transport/src/obd_transport_mock.c
+TELEM_SRC      := firmware/components/obd_telemetry/src/obd_telemetry.c
+UI_STATE_SRC   := firmware/components/ui_lvgl/src/ui_state.c
+BOARD_MATH_SRC := firmware/components/board_drivers/src/board_math.c
+BUILD          := build
+T_PROTO        := $(BUILD)/test_obd_protocol
+T_TRANS        := $(BUILD)/test_obd_transport
+T_TELEM        := $(BUILD)/test_obd_telemetry
+T_UI           := $(BUILD)/test_ui_state
+T_BOARD        := $(BUILD)/test_board_math
 
 .PHONY: all test clean
 
@@ -34,11 +38,16 @@ $(T_UI): $(UI_STATE_SRC) tests/test_ui_state.c firmware/components/ui_lvgl/inclu
 	@mkdir -p $(BUILD)
 	$(CC) $(CFLAGS) $(INC) $(UI_STATE_SRC) tests/test_ui_state.c -o $(T_UI)
 
-test: $(T_PROTO) $(T_TRANS) $(T_TELEM) $(T_UI)
+$(T_BOARD): $(BOARD_MATH_SRC) tests/test_board_math.c firmware/components/board_drivers/include/board_math.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(INC) $(BOARD_MATH_SRC) tests/test_board_math.c -o $(T_BOARD) $(LDFLAGS)
+
+test: $(T_PROTO) $(T_TRANS) $(T_TELEM) $(T_UI) $(T_BOARD)
 	./$(T_PROTO)
 	./$(T_TRANS)
 	./$(T_TELEM)
 	./$(T_UI)
+	./$(T_BOARD)
 
 clean:
 	rm -rf $(BUILD)

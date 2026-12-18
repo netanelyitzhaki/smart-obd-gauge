@@ -23,17 +23,19 @@ void ui_display_set_backlight(bool on) {
 esp_err_t ui_display_init(const ui_display_config_t *cfg) {
     ESP_RETURN_ON_FALSE(cfg != NULL, ESP_ERR_INVALID_ARG, TAG, "cfg is NULL");
 
-    /* Backlight GPIO (kept OFF until panel init finishes to prevent white flash) */
+    /* Backlight GPIO (optional: pass -1 when board_backlight LEDC PWM owns the pin) */
     s_bl_gpio = cfg->bl_gpio;
-    const gpio_config_t bl_cfg = {
-        .pin_bit_mask = (1ULL << (uint32_t)cfg->bl_gpio),
-        .mode = GPIO_MODE_OUTPUT,
-        .pull_up_en = GPIO_PULLUP_DISABLE,
-        .pull_down_en = GPIO_PULLDOWN_DISABLE,
-        .intr_type = GPIO_INTR_DISABLE
-    };
-    ESP_RETURN_ON_ERROR(gpio_config(&bl_cfg), TAG, "Backlight GPIO init failed");
-    ui_display_set_backlight(false);
+    if (cfg->bl_gpio >= 0) {
+        const gpio_config_t bl_cfg = {
+            .pin_bit_mask = (1ULL << (uint32_t)cfg->bl_gpio),
+            .mode = GPIO_MODE_OUTPUT,
+            .pull_up_en = GPIO_PULLUP_DISABLE,
+            .pull_down_en = GPIO_PULLDOWN_DISABLE,
+            .intr_type = GPIO_INTR_DISABLE
+        };
+        ESP_RETURN_ON_ERROR(gpio_config(&bl_cfg), TAG, "Backlight GPIO init failed");
+        ui_display_set_backlight(false);
+    }
 
     const spi_bus_config_t bus_cfg = {
         .sclk_io_num = cfg->sclk_gpio,
