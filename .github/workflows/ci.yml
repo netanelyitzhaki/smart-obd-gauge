@@ -32,3 +32,12 @@ jobs:
           idf.py set-target esp32s3
           idf.py build
           idf.py size
+          idf.py merge-bin -o build/smart_obd_gauge_merged.bin
+
+      - name: Upload Wokwi firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-obd-gauge-wokwi-firmware
+          path: |
+            firmware/build/smart_obd_gauge_merged.bin
+            firmware/build/smart_obd_gauge.elf

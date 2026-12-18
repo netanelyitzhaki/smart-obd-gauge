@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "author": "smart-obd-gauge",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "board-esp32-s3-devkitc-1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {
+        "flashSize": "16"
+      }
+    },
+    {
+      "type": "wokwi-ili9341",
+      "id": "lcd1",
+      "top": -30,
+      "left": 220,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-ky-040",
+      "id": "enc1",
+      "top": 270,
+      "left": -150,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "batt_pot",
+      "top": 60,
+      "left": -150,
+      "attrs": {
+        "value": "800"
+      }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+
+    [ "lcd1:VCC", "esp:3V3.1", "red", [] ],
+    [ "lcd1:GND", "esp:GND.1", "black", [] ],
+    [ "lcd1:LED", "esp:3V3.1", "orange", [] ],
+    [ "lcd1:CS", "esp:10", "green", [] ],
+    [ "lcd1:RST", "esp:14", "blue", [] ],
+    [ "lcd1:D/C", "esp:9", "purple", [] ],
+    [ "lcd1:MOSI", "esp:11", "yellow", [] ],
+    [ "lcd1:SCK", "esp:12", "cyan", [] ],
+    [ "lcd1:MISO", "esp:13", "gray", [] ],
+
+    [ "enc1:VCC", "esp:3V3.1", "red", [] ],
+    [ "enc1:GND", "esp:GND.2", "black", [] ],
+    [ "enc1:CLK", "esp:16", "green", [] ],
+    [ "enc1:DT", "esp:17", "blue", [] ],
+    [ "enc1:SW", "esp:21", "purple", [] ],
+
+    [ "batt_pot:VCC", "esp:3V3.1", "red", [] ],
+    [ "batt_pot:GND", "esp:GND.2", "black", [] ],
+    [ "batt_pot:SIG", "esp:1", "orange", [] ]
+  ],
+  "dependencies": {}
+}

@@ -1,0 +1,4 @@
+[wokwi]
+version = 1
+firmware = 'firmware/build/smart_obd_gauge_merged.bin'
+elf = 'firmware/build/smart_obd_gauge.elf'
