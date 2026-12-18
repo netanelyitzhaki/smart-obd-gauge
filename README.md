@@ -35,6 +35,10 @@ A permanent dashboard-mounted smart automotive gauge built on **ESP32-S3**, **Fr
 
 ## Hardware Stack & Automotive Power Design
 
+![Wiring Diagram](docs/wiring_diagram.png)
+
+> For full pin-to-pin connections, 2N3906 backlight circuit notes, and the 5-stage power-up checklist, see [Wiring Guide & Bench Verification Checklist](docs/wiring_and_bench_test.md).
+
 | Subsystem | Component | Purpose |
 |---|---|---|
 | **MCU** | ESP32-S3-N16R8 | Dual-core Xtensa LX7, native TWAI (CAN) controller, 16MB Flash / 8MB PSRAM |
