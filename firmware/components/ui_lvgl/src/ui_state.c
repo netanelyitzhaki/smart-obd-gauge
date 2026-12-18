@@ -29,6 +29,7 @@ void ui_state_init(ui_state_t *state) {
     state->active_screen = UI_SCREEN_DRIVING;
     state->clear_state = UI_DTC_CLEAR_IDLE;
     state->theme_mode = UI_THEME_NIGHT;
+    ui_state_reset_peaks(state);
 }
 
 void ui_state_next_screen(ui_state_t *state) {
@@ -76,6 +77,38 @@ ui_theme_mode_t ui_state_update_theme_from_lux(ui_state_t *state, float lux) {
         state->theme_mode = UI_THEME_NIGHT;
     }
     return state->theme_mode;
+}
+
+void ui_state_reset_peaks(ui_state_t *state) {
+    if (state == NULL) {
+        return;
+    }
+    state->peaks.initialized = false;
+    state->peaks.max_boost_bar = 0.0f;
+    state->peaks.max_coolant_c = 0.0f;
+    state->peaks.max_rpm = 0.0f;
+}
+
+void ui_state_update_peaks(ui_state_t *state, float boost_bar, float coolant_c, float rpm) {
+    if (state == NULL) {
+        return;
+    }
+    if (!state->peaks.initialized) {
+        state->peaks.max_boost_bar = boost_bar;
+        state->peaks.max_coolant_c = coolant_c;
+        state->peaks.max_rpm = rpm;
+        state->peaks.initialized = true;
+        return;
+    }
+    if (boost_bar > state->peaks.max_boost_bar) {
+        state->peaks.max_boost_bar = boost_bar;
+    }
+    if (coolant_c > state->peaks.max_coolant_c) {
+        state->peaks.max_coolant_c = coolant_c;
+    }
+    if (rpm > state->peaks.max_rpm) {
+        state->peaks.max_rpm = rpm;
+    }
 }
 
 bool ui_state_on_long_press(ui_state_t *state, size_t active_dtc_count) {

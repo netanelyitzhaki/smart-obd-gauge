@@ -26,10 +26,13 @@ static lv_obj_t *s_rpm_scale_lbls[7];
 static lv_obj_t *s_dividers[5];
 static lv_obj_t *s_drv_titles[5];
 static lv_obj_t *s_lbl_coolant;
+static lv_obj_t *s_lbl_coolant_pk;
 static lv_obj_t *s_lbl_volt;
 static lv_obj_t *s_lbl_gear;
 static lv_obj_t *s_lbl_boost;
+static lv_obj_t *s_lbl_boost_pk;
 static lv_obj_t *s_lbl_rpm;
+static lv_obj_t *s_lbl_rpm_pk;
 
 /* Screen 2: Diagnostics (2x3 telemetry grid) */
 static lv_obj_t *s_diag_hdr;
@@ -137,7 +140,12 @@ static void build_driving_screen(void) {
     s_lbl_coolant = lv_label_create(scr);
     lv_label_set_text(s_lbl_coolant, "--°C");
     lv_obj_set_style_text_font(s_lbl_coolant, &lv_font_montserrat_24, LV_PART_MAIN);
-    lv_obj_set_pos(s_lbl_coolant, 10, 104);
+    lv_obj_set_pos(s_lbl_coolant, 10, 98);
+
+    s_lbl_coolant_pk = lv_label_create(scr);
+    lv_label_set_text(s_lbl_coolant_pk, "PK --°C");
+    lv_obj_set_style_text_font(s_lbl_coolant_pk, &lv_font_montserrat_12, LV_PART_MAIN);
+    lv_obj_set_pos(s_lbl_coolant_pk, 10, 130);
 
     /* Left bottom: VOLT */
     s_drv_titles[1] = lv_label_create(scr);
@@ -170,7 +178,12 @@ static void build_driving_screen(void) {
     s_lbl_boost = lv_label_create(scr);
     lv_label_set_text(s_lbl_boost, "0.0");
     lv_obj_set_style_text_font(s_lbl_boost, &lv_font_montserrat_24, LV_PART_MAIN);
-    lv_obj_set_pos(s_lbl_boost, 224, 104);
+    lv_obj_set_pos(s_lbl_boost, 224, 98);
+
+    s_lbl_boost_pk = lv_label_create(scr);
+    lv_label_set_text(s_lbl_boost_pk, "PK +0.0");
+    lv_obj_set_style_text_font(s_lbl_boost_pk, &lv_font_montserrat_12, LV_PART_MAIN);
+    lv_obj_set_pos(s_lbl_boost_pk, 224, 130);
 
     /* Right bottom: RPM */
     s_drv_titles[4] = lv_label_create(scr);
@@ -181,7 +194,12 @@ static void build_driving_screen(void) {
     s_lbl_rpm = lv_label_create(scr);
     lv_label_set_text(s_lbl_rpm, "0");
     lv_obj_set_style_text_font(s_lbl_rpm, &lv_font_montserrat_24, LV_PART_MAIN);
-    lv_obj_set_pos(s_lbl_rpm, 224, 192);
+    lv_obj_set_pos(s_lbl_rpm, 224, 186);
+
+    s_lbl_rpm_pk = lv_label_create(scr);
+    lv_label_set_text(s_lbl_rpm_pk, "PK 0");
+    lv_obj_set_style_text_font(s_lbl_rpm_pk, &lv_font_montserrat_12, LV_PART_MAIN);
+    lv_obj_set_pos(s_lbl_rpm_pk, 224, 218);
 }
 
 static void build_diagnostics_screen(void) {
@@ -284,10 +302,13 @@ static void apply_theme(ui_theme_mode_t mode) {
         lv_obj_set_style_text_color(s_drv_titles[d], muted, LV_PART_MAIN);
     }
     lv_obj_set_style_text_color(s_lbl_coolant, txt, LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_lbl_coolant_pk, muted, LV_PART_MAIN);
     lv_obj_set_style_text_color(s_lbl_volt, txt, LV_PART_MAIN);
     lv_obj_set_style_text_color(s_lbl_gear, accent, LV_PART_MAIN);
     lv_obj_set_style_text_color(s_lbl_boost, txt, LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_lbl_boost_pk, accent, LV_PART_MAIN);
     lv_obj_set_style_text_color(s_lbl_rpm, txt, LV_PART_MAIN);
+    lv_obj_set_style_text_color(s_lbl_rpm_pk, muted, LV_PART_MAIN);
 
     /* Screen 2 */
     lv_obj_set_style_text_color(s_diag_hdr, muted, LV_PART_MAIN);
@@ -387,6 +408,19 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
 
         (void)snprintf(buf, sizeof(buf), "%.0f", snap->rpm);
         lv_label_set_text(s_lbl_rpm, buf);
+
+        if (state->peaks.initialized) {
+            (void)snprintf(buf, sizeof(buf), "PK %.0f°C", state->peaks.max_coolant_c);
+            lv_label_set_text(s_lbl_coolant_pk, buf);
+            (void)snprintf(buf, sizeof(buf), "PK %+.1f", state->peaks.max_boost_bar);
+            lv_label_set_text(s_lbl_boost_pk, buf);
+            (void)snprintf(buf, sizeof(buf), "PK %.0f", state->peaks.max_rpm);
+            lv_label_set_text(s_lbl_rpm_pk, buf);
+        } else {
+            lv_label_set_text(s_lbl_coolant_pk, "PK --°C");
+            lv_label_set_text(s_lbl_boost_pk, "PK --");
+            lv_label_set_text(s_lbl_rpm_pk, "PK --");
+        }
     } else if (state->active_screen == UI_SCREEN_DIAGNOSTICS) {
         (void)snprintf(buf, sizeof(buf), "%+.1f%%", snap->stft_pct);
         lv_label_set_text(s_diag_vals[0], buf);

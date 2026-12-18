@@ -132,6 +132,7 @@ static void ui_task(void *arg) {
 
         if (xQueueReceive(s_ui_mailbox, &snap, pdMS_TO_TICKS(20)) == pdTRUE) {
             has_snap = true;
+            ui_state_update_peaks(&ui_state, snap.boost_bar, snap.coolant_c, snap.rpm);
             dirty = true;
         }
 
@@ -153,7 +154,10 @@ static void ui_task(void *arg) {
                     ui_state_toggle_theme(&ui_state);
                 }
             } else if (ev == BOARD_INPUT_LONG_PRESS) {
-                if (ui_state_on_long_press(&ui_state, snap.dtc_count)) {
+                if (ui_state.active_screen == UI_SCREEN_DRIVING) {
+                    ui_state_reset_peaks(&ui_state);
+                    ESP_LOGI(TAG, "Session peak values reset by user");
+                } else if (ui_state_on_long_press(&ui_state, snap.dtc_count)) {
                     const obd_cmd_t cmd = OBD_CMD_CLEAR_DTCS;
                     (void)xQueueSend(s_obd_cmd_queue, &cmd, 0);
                 }

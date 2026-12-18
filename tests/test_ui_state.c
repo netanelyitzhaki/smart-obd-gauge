@@ -87,11 +87,37 @@ static void test_dtc_lookup(void) {
     assert(strcmp(ui_dtc_lookup_description(NULL), "Unknown Trouble Code") == 0);
 }
 
+static void test_peak_hold_tracking_and_reset(void) {
+    ui_state_t st;
+    ui_state_init(&st);
+    assert(st.peaks.initialized == false);
+
+    /* First sample initializes peaks (including negative boost/vacuum) */
+    ui_state_update_peaks(&st, -0.4f, 82.0f, 1200.0f);
+    assert(st.peaks.initialized == true);
+    assert(st.peaks.max_boost_bar > -0.41f && st.peaks.max_boost_bar < -0.39f);
+    assert(st.peaks.max_coolant_c > 81.9f && st.peaks.max_coolant_c < 82.1f);
+    assert(st.peaks.max_rpm > 1199.0f && st.peaks.max_rpm < 1201.0f);
+
+    /* Higher values update peaks; lower values do not overwrite */
+    ui_state_update_peaks(&st, 1.25f, 94.0f, 5400.0f);
+    ui_state_update_peaks(&st, 0.30f, 88.0f, 2100.0f);
+    assert(st.peaks.max_boost_bar > 1.24f && st.peaks.max_boost_bar < 1.26f);
+    assert(st.peaks.max_coolant_c > 93.9f && st.peaks.max_coolant_c < 94.1f);
+    assert(st.peaks.max_rpm > 5399.0f && st.peaks.max_rpm < 5401.0f);
+
+    /* Reset clears peaks cleanly */
+    ui_state_reset_peaks(&st);
+    assert(st.peaks.initialized == false);
+    assert(st.peaks.max_rpm == 0.0f);
+}
+
 int main(void) {
     test_screen_navigation_wrap();
     test_dtc_clear_safeguard();
     test_day_night_theme_hysteresis();
     test_dtc_lookup();
-    printf("[PASS] All ui_state navigation, safeguard & day/night tests passed!\n");
+    test_peak_hold_tracking_and_reset();
+    printf("[PASS] All ui_state navigation, safeguard, peak-hold & day/night tests passed!\n");
     return 0;
 }
