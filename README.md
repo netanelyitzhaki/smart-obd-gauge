@@ -43,7 +43,7 @@ A permanent dashboard-mounted smart automotive gauge built on **ESP32-S3**, **Fr
 | **User Controls** | KY-040 Rotary Encoder | Tactile screen switching, DTC scrolling, and long-press actions |
 | **Auto-Dimming** | BH1750 + 2N3906 (PNP) | I²C ambient light sensing driving high-side PWM backlight control |
 | **Power & Protection** | J1962 OBD-II, 2A Fuse, `1N5819`, `P6KE18A` TVS, 6–100V→5V Buck | Automotive 12V load-dump/transient clamping, reverse-polarity protection, and 5V regulation |
-| **Battery Monitor** | 100kΩ / 20kΩ Divider + 100nF RC Filter | Safe 1:6 scaled ADC sensing for ignition-off detection & Deep Sleep entry |
+| **Battery Monitor** | 100kΩ / 22kΩ Divider + 100nF RC Filter | Safe scaled ADC sensing (16V → ~2.88V) for ignition-off detection & Deep Sleep entry |
 
 ---
 
@@ -52,14 +52,30 @@ A permanent dashboard-mounted smart automotive gauge built on **ESP32-S3**, **Fr
 ```text
 smart-obd-gauge/
 ├── firmware/
+│   ├── main/                       # FreeRTOS app entry, task wiring & pinout (app_config.h)
 │   └── components/
-│       └── obd_protocol/       # Pure C11 ISO 15765-4 PID & DTC parser
-│           ├── include/
-│           └── src/
-├── tests/                      # Host-side C unit tests (ASan / UBSan)
-├── docs/                       # UI mockups, architecture diagrams & schematics
-├── .github/workflows/          # GitHub Actions CI pipeline
-└── Makefile                    # Unified host test build target
+│       ├── obd_protocol/           # Pure C11 ISO 15765-4 PID & Mode 03/04 DTC parser
+│       ├── obd_transport/          # Transport HAL, Mock ECU simulator & ESP32 TWAI CAN driver
+│       ├── obd_telemetry/          # Polling state machine, alert flags & sleep detection
+│       ├── ui_lvgl/                # 3-screen Motorsport LVGL 8.4 UI, themes & state machine
+│       └── board_drivers/          # KY-040 encoder, BH1750+LEDC PWM backlight, ADC & board_math
+├── tests/                          # 5 host-side C11 unit test suites (ASan / UBSan)
+├── docs/                           # UI mockups, architecture diagrams & schematics
+├── .github/workflows/ci.yml        # Host unit tests + ESP32-S3 firmware build & Wokwi artifact
+├── diagram.json                    # Wokwi virtual hardware schematic (ESP32-S3 + ILI9341 + KY-040)
+├── wokwi.toml                      # Wokwi for VS Code simulator configuration
+└── Makefile                        # Unified host test build target (`make test`)
+```
+
+---
+
+## Wokwi Simulation (Bench Preview)
+
+You can simulate the compiled ESP32-S3 firmware (FreeRTOS, LVGL 8.4, Mock ECU, KY-040 encoder, and battery ADC sleep trigger) directly in VS Code before hardware assembly:
+
+1. Build locally (`cd firmware && idf.py build && idf.py merge-bin -o smart_obd_gauge_merged.bin`) **or** download the `smart-obd-gauge-wokwi-firmware` artifact from GitHub Actions into `firmware/build/`.
+2. Open the repository in VS Code with the **Wokwi Simulator** extension installed.
+3. Run **`Wokwi: Start Simulator`** from the Command Palette (`Ctrl+Shift+P`).
 
 ---
 
@@ -71,5 +87,6 @@ smart-obd-gauge/
 - [x] Transport HAL (`obd_transport`) + deterministic Mock ECU simulator & TWAI CAN driver
 - [x] Smart polling engine (`obd_telemetry`) with alert flags & Deep Sleep FSM
 - [x] ESP-IDF S3 firmware skeleton with FreeRTOS tasks (`obd_poller`, `ui_task`, `power_mgr`) + CI firmware build
-- [ ] LVGL 3-screen implementation + KY-040 & BH1750 drivers
+- [x] LVGL 3-screen Motorsport UI (`ui_lvgl`) + KY-040, BH1750+PWM backlight & battery ADC drivers (`board_drivers`)
+- [x] Wokwi ESP32-S3 interactive simulation & automated CI merged-firmware artifact
 - [ ] Bench verification, custom 3D-printed enclosure (Fusion 360), and in-vehicle CAN testing
