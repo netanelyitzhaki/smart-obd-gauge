@@ -18,9 +18,7 @@
       "top": 20,
       "left": 240,
       "rotate": 90,
-      "attrs": {
-        "swapXY": "1"
-      }
+      "attrs": {}
     },
     {
       "type": "wokwi-ky-040",
