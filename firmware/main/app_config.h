@@ -45,12 +45,12 @@
 #define TASK_POLLER_STACK           4096
 #define TASK_POLLER_PRIO            5
 #define TASK_POLLER_CORE            0
-#define TASK_POLLER_PERIOD_MS       100
+#define TASK_POLLER_PERIOD_MS       50 /* 20 Hz fast PID polling */
 
 #define TASK_UI_STACK               8192
 #define TASK_UI_PRIO                6
 #define TASK_UI_CORE                1
-#define TASK_UI_PERIOD_MS           33 /* ~30 FPS LVGL target */
+#define TASK_UI_PERIOD_MS           20 /* 50 FPS LVGL target */
 
 #define TASK_POWER_STACK            3072
 #define TASK_POWER_PRIO             3

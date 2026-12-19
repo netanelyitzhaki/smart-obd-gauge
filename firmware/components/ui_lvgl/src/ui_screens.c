@@ -4,6 +4,7 @@
 #include "lvgl.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #define UI_DISP_W        320
 #define UI_DISP_H        240
@@ -153,6 +154,26 @@ static int32_t clamp_pct(float val, float min_v, float max_v) {
         ratio = 1.0f;
     }
     return (int32_t)(ratio * 100.0f + 0.5f);
+}
+
+/* Differential LVGL setters: skip redraw/invalidation when value is unchanged */
+static void set_label_if_changed(lv_obj_t *label, const char *text) {
+    const char *cur = lv_label_get_text(label);
+    if (cur == NULL || strcmp(cur, text) != 0) {
+        lv_label_set_text(label, text);
+    }
+}
+
+static void set_arc_if_changed(lv_obj_t *arc, int32_t val) {
+    if (lv_arc_get_value(arc) != val) {
+        lv_arc_set_value(arc, val);
+    }
+}
+
+static void set_bar_if_changed(lv_obj_t *bar, int32_t val) {
+    if (lv_bar_get_value(bar) != val) {
+        lv_bar_set_value(bar, val, LV_ANIM_OFF);
+    }
 }
 
 static void build_driving_screen(void) {
@@ -831,7 +852,7 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
             }
         }
 
-        lv_arc_set_value(s_gear_arc, clamp_pct(clamped_rpm, 0.0f, RPM_MAX_VALUE));
+        set_arc_if_changed(s_gear_arc, clamp_pct(clamped_rpm, 0.0f, RPM_MAX_VALUE));
 
         const bool coolant_warn = (snap->alert_flags & OBD_ALERT_COOLANT_HIGH) != 0U;
         lv_obj_set_style_text_color(s_lbl_coolant,
@@ -841,7 +862,7 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
                                       lv_color_hex(coolant_warn ? t->red : t->divider),
                                       LV_PART_MAIN);
         (void)snprintf(buf, sizeof(buf), "%.0f°C", snap->coolant_c);
-        lv_label_set_text(s_lbl_coolant, buf);
+        set_label_if_changed(s_lbl_coolant, buf);
 
         const bool volt_warn = (snap->alert_flags & OBD_ALERT_VOLT_LOW) != 0U;
         lv_obj_set_style_text_color(s_lbl_volt,
@@ -850,62 +871,62 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
         lv_obj_set_style_border_color(s_drv_cards[1],
                                       lv_color_hex(volt_warn ? t->red : t->divider),
                                       LV_PART_MAIN);
-        lv_label_set_text(s_lbl_volt_sub, volt_warn ? "LOW BATT" : "NOMINAL");
+        set_label_if_changed(s_lbl_volt_sub, volt_warn ? "LOW BATT" : "NOMINAL");
         lv_obj_set_style_text_color(s_lbl_volt_sub,
                                     lv_color_hex(volt_warn ? t->red : t->green),
                                     LV_PART_MAIN);
         (void)snprintf(buf, sizeof(buf), "%.1fV", snap->voltage_v);
-        lv_label_set_text(s_lbl_volt, buf);
+        set_label_if_changed(s_lbl_volt, buf);
 
         if (snap->gear >= 1U && snap->gear <= 6U) {
             (void)snprintf(buf, sizeof(buf), "%u", (unsigned)snap->gear);
         } else {
             (void)snprintf(buf, sizeof(buf), "N");
         }
-        lv_label_set_text(s_lbl_gear, buf);
+        set_label_if_changed(s_lbl_gear, buf);
 
         (void)snprintf(buf, sizeof(buf), "%.0f km/h", snap->speed_kmh);
-        lv_label_set_text(s_lbl_speed, buf);
+        set_label_if_changed(s_lbl_speed, buf);
 
         (void)snprintf(buf, sizeof(buf), "%+.1f", snap->boost_bar);
-        lv_label_set_text(s_lbl_boost, buf);
+        set_label_if_changed(s_lbl_boost, buf);
 
         (void)snprintf(buf, sizeof(buf), "%.0f", snap->rpm);
-        lv_label_set_text(s_lbl_rpm, buf);
+        set_label_if_changed(s_lbl_rpm, buf);
 
         if (state->peaks.initialized) {
             (void)snprintf(buf, sizeof(buf), "PK %.0f°C", state->peaks.max_coolant_c);
-            lv_label_set_text(s_lbl_coolant_pk, buf);
+            set_label_if_changed(s_lbl_coolant_pk, buf);
             (void)snprintf(buf, sizeof(buf), "PK %+.1f", state->peaks.max_boost_bar);
-            lv_label_set_text(s_lbl_boost_pk, buf);
+            set_label_if_changed(s_lbl_boost_pk, buf);
             (void)snprintf(buf, sizeof(buf), "PK %.0f", state->peaks.max_rpm);
-            lv_label_set_text(s_lbl_rpm_pk, buf);
+            set_label_if_changed(s_lbl_rpm_pk, buf);
         } else {
-            lv_label_set_text(s_lbl_coolant_pk, "PK --°C");
-            lv_label_set_text(s_lbl_boost_pk, "PK --");
-            lv_label_set_text(s_lbl_rpm_pk, "PK --");
+            set_label_if_changed(s_lbl_coolant_pk, "PK --°C");
+            set_label_if_changed(s_lbl_boost_pk, "PK --");
+            set_label_if_changed(s_lbl_rpm_pk, "PK --");
         }
     } else if (state->active_screen == UI_SCREEN_DIAGNOSTICS) {
         const bool trim_warn = (snap->alert_flags & OBD_ALERT_FUEL_TRIM_HIGH) != 0U;
         const bool iat_warn = (snap->alert_flags & OBD_ALERT_IAT_HIGH) != 0U;
 
         if (trim_warn && iat_warn) {
-            lv_label_set_text(s_diag_pill_lbl, "TRIM + IAT WARN");
+            set_label_if_changed(s_diag_pill_lbl, "TRIM + IAT WARN");
             lv_obj_set_style_bg_color(s_diag_pill, lv_color_hex(t->red_surface), LV_PART_MAIN);
             lv_obj_set_style_border_color(s_diag_pill, lv_color_hex(t->red), LV_PART_MAIN);
             lv_obj_set_style_text_color(s_diag_pill_lbl, lv_color_hex(t->red), LV_PART_MAIN);
         } else if (trim_warn) {
-            lv_label_set_text(s_diag_pill_lbl, "FUEL TRIM WARN");
+            set_label_if_changed(s_diag_pill_lbl, "FUEL TRIM WARN");
             lv_obj_set_style_bg_color(s_diag_pill, lv_color_hex(t->red_surface), LV_PART_MAIN);
             lv_obj_set_style_border_color(s_diag_pill, lv_color_hex(t->red), LV_PART_MAIN);
             lv_obj_set_style_text_color(s_diag_pill_lbl, lv_color_hex(t->red), LV_PART_MAIN);
         } else if (iat_warn) {
-            lv_label_set_text(s_diag_pill_lbl, "IAT HIGH");
+            set_label_if_changed(s_diag_pill_lbl, "IAT HIGH");
             lv_obj_set_style_bg_color(s_diag_pill, lv_color_hex(t->amber_surface), LV_PART_MAIN);
             lv_obj_set_style_border_color(s_diag_pill, lv_color_hex(t->accent), LV_PART_MAIN);
             lv_obj_set_style_text_color(s_diag_pill_lbl, lv_color_hex(t->accent), LV_PART_MAIN);
         } else {
-            lv_label_set_text(s_diag_pill_lbl, "NOMINAL");
+            set_label_if_changed(s_diag_pill_lbl, "NOMINAL");
             lv_obj_set_style_bg_color(s_diag_pill, lv_color_hex(t->green_surface), LV_PART_MAIN);
             lv_obj_set_style_border_color(s_diag_pill, lv_color_hex(t->green), LV_PART_MAIN);
             lv_obj_set_style_text_color(s_diag_pill_lbl, lv_color_hex(t->green), LV_PART_MAIN);
@@ -933,34 +954,34 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
         lv_obj_set_style_bg_color(s_diag_bars[5], lv_color_hex(t->green), LV_PART_INDICATOR);
 
         (void)snprintf(buf, sizeof(buf), "%+.1f%%", snap->stft_pct);
-        lv_label_set_text(s_diag_vals[0], buf);
-        lv_bar_set_value(s_diag_bars[0], clamp_pct(snap->stft_pct, -25.0f, 25.0f), LV_ANIM_OFF);
+        set_label_if_changed(s_diag_vals[0], buf);
+        set_bar_if_changed(s_diag_bars[0], clamp_pct(snap->stft_pct, -25.0f, 25.0f));
 
         (void)snprintf(buf, sizeof(buf), "%+.1f%%", snap->ltft_pct);
-        lv_label_set_text(s_diag_vals[1], buf);
-        lv_bar_set_value(s_diag_bars[1], clamp_pct(snap->ltft_pct, -25.0f, 25.0f), LV_ANIM_OFF);
+        set_label_if_changed(s_diag_vals[1], buf);
+        set_bar_if_changed(s_diag_bars[1], clamp_pct(snap->ltft_pct, -25.0f, 25.0f));
 
         (void)snprintf(buf, sizeof(buf), "%.0f°C", snap->intake_c);
-        lv_label_set_text(s_diag_vals[2], buf);
-        lv_bar_set_value(s_diag_bars[2], clamp_pct(snap->intake_c, 0.0f, 100.0f), LV_ANIM_OFF);
+        set_label_if_changed(s_diag_vals[2], buf);
+        set_bar_if_changed(s_diag_bars[2], clamp_pct(snap->intake_c, 0.0f, 100.0f));
 
         (void)snprintf(buf, sizeof(buf), "%.0f%%", snap->engine_load_pct);
-        lv_label_set_text(s_diag_vals[3], buf);
-        lv_bar_set_value(s_diag_bars[3], clamp_pct(snap->engine_load_pct, 0.0f, 100.0f), LV_ANIM_OFF);
+        set_label_if_changed(s_diag_vals[3], buf);
+        set_bar_if_changed(s_diag_bars[3], clamp_pct(snap->engine_load_pct, 0.0f, 100.0f));
 
         (void)snprintf(buf, sizeof(buf), "%.0f%%", snap->throttle_pct);
-        lv_label_set_text(s_diag_vals[4], buf);
-        lv_bar_set_value(s_diag_bars[4], clamp_pct(snap->throttle_pct, 0.0f, 100.0f), LV_ANIM_OFF);
+        set_label_if_changed(s_diag_vals[4], buf);
+        set_bar_if_changed(s_diag_bars[4], clamp_pct(snap->throttle_pct, 0.0f, 100.0f));
 
         (void)snprintf(buf, sizeof(buf), "%.0f kPa", snap->map_kpa);
-        lv_label_set_text(s_diag_vals[5], buf);
-        lv_bar_set_value(s_diag_bars[5], clamp_pct(snap->map_kpa, 20.0f, 255.0f), LV_ANIM_OFF);
+        set_label_if_changed(s_diag_vals[5], buf);
+        set_bar_if_changed(s_diag_bars[5], clamp_pct(snap->map_kpa, 20.0f, 255.0f));
     } else if (state->active_screen == UI_SCREEN_DTC_ALERTS) {
         const size_t total_dtcs = snap->dtc_count + snap->pending_dtc_count;
 
         /* Stored pill */
         (void)snprintf(buf, sizeof(buf), "%u STORED", (unsigned)snap->dtc_count);
-        lv_label_set_text(s_lbl_dtc_stored, buf);
+        set_label_if_changed(s_lbl_dtc_stored, buf);
         if (snap->dtc_count > 0U) {
             lv_obj_set_style_bg_color(s_dtc_pill_stored, lv_color_hex(t->red_surface), LV_PART_MAIN);
             lv_obj_set_style_border_color(s_dtc_pill_stored, lv_color_hex(t->red), LV_PART_MAIN);
@@ -973,7 +994,7 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
 
         /* Pending pill */
         (void)snprintf(buf, sizeof(buf), "%u PEND", (unsigned)snap->pending_dtc_count);
-        lv_label_set_text(s_lbl_dtc_pending, buf);
+        set_label_if_changed(s_lbl_dtc_pending, buf);
         if (snap->pending_dtc_count > 0U) {
             lv_obj_set_style_bg_color(s_dtc_pill_pending, lv_color_hex(t->amber_surface), LV_PART_MAIN);
             lv_obj_set_style_border_color(s_dtc_pill_pending, lv_color_hex(t->accent), LV_PART_MAIN);
@@ -1008,20 +1029,20 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
         size_t row = 0U;
         for (size_t i = 0U; i < snap->dtc_count && row < OBD_TELEMETRY_MAX_DTCS; ++i, ++row) {
             (void)snprintf(buf, sizeof(buf), "[%s]", snap->dtcs[i].code);
-            lv_label_set_text(s_lbl_dtc_code[row], buf);
+            set_label_if_changed(s_lbl_dtc_code[row], buf);
             lv_obj_set_style_text_color(s_lbl_dtc_code[row], lv_color_hex(t->red), LV_PART_MAIN);
             lv_obj_set_style_border_color(s_dtc_rows[row], lv_color_hex(t->divider), LV_PART_MAIN);
-            lv_label_set_text(s_lbl_dtc_desc[row], ui_dtc_lookup_description(snap->dtcs[i].code));
+            set_label_if_changed(s_lbl_dtc_desc[row], ui_dtc_lookup_description(snap->dtcs[i].code));
             lv_obj_clear_flag(s_dtc_rows[row], LV_OBJ_FLAG_HIDDEN);
         }
         for (size_t i = 0U; i < snap->pending_dtc_count && row < OBD_TELEMETRY_MAX_DTCS; ++i, ++row) {
             (void)snprintf(buf, sizeof(buf), "*%s", snap->pending_dtcs[i].code);
-            lv_label_set_text(s_lbl_dtc_code[row], buf);
+            set_label_if_changed(s_lbl_dtc_code[row], buf);
             lv_obj_set_style_text_color(s_lbl_dtc_code[row], lv_color_hex(t->accent), LV_PART_MAIN);
             lv_obj_set_style_border_color(s_dtc_rows[row], lv_color_hex(t->divider), LV_PART_MAIN);
             (void)snprintf(buf, sizeof(buf), "(PND) %s",
                            ui_dtc_lookup_description(snap->pending_dtcs[i].code));
-            lv_label_set_text(s_lbl_dtc_desc[row], buf);
+            set_label_if_changed(s_lbl_dtc_desc[row], buf);
             lv_obj_clear_flag(s_dtc_rows[row], LV_OBJ_FLAG_HIDDEN);
         }
         for (; row < OBD_TELEMETRY_MAX_DTCS; ++row) {
