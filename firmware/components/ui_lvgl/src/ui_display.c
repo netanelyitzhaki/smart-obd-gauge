@@ -72,6 +72,9 @@ esp_err_t ui_display_init(const ui_display_config_t *cfg) {
                         TAG, "ILI9341 panel create failed");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_reset(panel_handle), TAG, "Panel reset failed");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_init(panel_handle), TAG, "Panel init failed");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_swap_xy(panel_handle, true), TAG, "Panel swap_xy failed");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_mirror(panel_handle, false, false), TAG, "Panel mirror failed");
+    ESP_RETURN_ON_ERROR(esp_lcd_panel_set_gap(panel_handle, 0, 0), TAG, "Panel set_gap failed");
     ESP_RETURN_ON_ERROR(esp_lcd_panel_disp_on_off(panel_handle, true), TAG, "Panel on failed");
 
     lvgl_port_cfg_t lvgl_cfg = ESP_LVGL_PORT_INIT_CONFIG();
@@ -90,7 +93,7 @@ esp_err_t ui_display_init(const ui_display_config_t *cfg) {
         .monochrome = false,
         .rotation = {
             .swap_xy = true,
-            .mirror_x = true,
+            .mirror_x = false,
             .mirror_y = false
         },
         .flags = {
