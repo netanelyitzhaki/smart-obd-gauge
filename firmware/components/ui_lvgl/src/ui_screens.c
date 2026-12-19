@@ -256,7 +256,7 @@ static void build_driving_screen(void) {
     lv_arc_set_bg_angles(s_gear_arc, 135, 405);
     lv_arc_set_range(s_gear_arc, 0, 100);
     lv_arc_set_value(s_gear_arc, 0);
-    lv_arc_remove_style(s_gear_arc, NULL, LV_PART_KNOB);
+    lv_obj_remove_style(s_gear_arc, NULL, LV_PART_KNOB);
     lv_obj_clear_flag(s_gear_arc, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_style_arc_width(s_gear_arc, 5, LV_PART_MAIN);
     lv_obj_set_style_arc_width(s_gear_arc, 5, LV_PART_INDICATOR);

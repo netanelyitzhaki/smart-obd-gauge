@@ -38,8 +38,10 @@ typedef struct {
     uint8_t data[OBD_CAN_MAX_DLC];
 } obd_can_frame_t;
 
+#define OBD_DTC_STR_LEN      6U /* Format: "P0171\0" */
+
 typedef struct {
-    char code[6]; /* Format: "P0171\0" */
+    char code[OBD_DTC_STR_LEN]; /* Format: "P0171\0" */
 } obd_dtc_t;
 
 obd_status_t obd_build_pid_request(obd_pid_t pid, obd_can_frame_t *out_frame);
