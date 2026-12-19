@@ -13,11 +13,17 @@ A permanent dashboard-mounted smart automotive gauge built on **ESP32-S3**, **Fr
 
 ## UI Design (320×240 TFT / LVGL)
 
-![UI Mockups](docs/ui_mockups.png)
+![3-Screen Telemetry UI Guide](docs/ui_screens_annotated.png)
 
-* **1. Driving Screen:** High-contrast primary gauges for Coolant Temperature (`PID 0x05`), Boost / MAP (`PID 0x0B`), Battery Voltage (`PID 0x42`), and RPM bar (`PID 0x0C`) with visual threshold alerts.
-* **2. Diagnostics Screen:** Real-time 2×3 telemetry grid for Short/Long-Term Fuel Trims (`STFT`, `LTFT`), Intake Air Temperature (`IAT`), Engine Load, Throttle Position (`TPS`), and Manifold Absolute Pressure (`MAP`).
-* **3. DTC Alerts Screen:** Active stored trouble codes (`Mode 03`) decoded into standard SAE J2012 format (`P/C/B/Uxxxx`), with a long-press rotary encoder safeguard to clear DTCs (`Mode 04`).
+* **1. Driving Screen:** Warm Obsidian (Night) / Warm Alabaster (Day) motorsport layout featuring a 28-segment LED RPM shift bar (`PID 0x0C`), OBD link status dot, Coolant Temperature (`PID 0x05`), Turbo Boost (`PID 0x0B`), Battery Voltage (`PID 0x42`), Estimated Gear & Speed (`PID 0x0D`), and Session Peak Hold (`PK`) with long-press reset.
+* **2. Diagnostics Screen:** Real-time 2×3 telemetry grid with mini progress bars for Short/Long-Term Fuel Trims (`STFT`, `LTFT`), Intake Air Temperature (`IAT`), Engine Load, Throttle Position (`TPS`), and Manifold Absolute Pressure (`MAP`), plus live anomaly status alerts (`FUEL TRIM WARN` / `IAT HIGH`).
+* **3. DTC Alerts Screen:** Active stored (`Mode 03`) and pending (`Mode 07`) trouble codes decoded via a built-in 65+ SAE J2012 dictionary (`P/C/B/Uxxxx`), with short-press launch into the Misfire SOP Wizard and long-press `Mode 04` DTC clear with confirmation.
+
+### Guided Cylinder Misfire Diagnostic SOP Wizard
+
+![Cylinder Misfire Diagnostic SOP Wizard](docs/misfire_wizard_sop.png)
+
+An interactive 5-step isolation workflow controlled via the **KY-040 rotary encoder** that automates `Mode 04` DTC clearing and on-demand `Mode 03 + Mode 07` re-scans across coil-swap and spark-plug-swap tests to pinpoint whether a misfire (`P030x`) is caused by a faulty ignition coil, spark plug, or fuel injector / mechanical issue—while instantly flagging `P035x` coil-circuit and `P0300` random-misfire faults.
 
 ---
 
