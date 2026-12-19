@@ -576,7 +576,7 @@ static void apply_theme(ui_theme_mode_t mode) {
 static void render_wizard_screen(const obd_telemetry_snapshot_t *snap,
                                  const ui_misfire_wizard_t *wiz,
                                  const ui_theme_palette_t *t) {
-    char buf[128];
+    char buf[192];
 
     const uint8_t step_num = ui_misfire_wizard_step_number(wiz);
     if (wiz->step == UI_WIZ_RESULT) {
