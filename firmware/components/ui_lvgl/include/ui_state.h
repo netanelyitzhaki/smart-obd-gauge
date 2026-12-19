@@ -1,6 +1,8 @@
 #ifndef UI_STATE_H
 #define UI_STATE_H
 
+#include "ui_misfire_wizard.h"
+
 #include <stdbool.h>
 #include <stddef.h>
 
@@ -36,6 +38,7 @@ typedef struct {
     ui_dtc_clear_state_t clear_state;
     ui_theme_mode_t theme_mode;
     ui_peak_hold_t peaks;
+    ui_misfire_wizard_t wizard;
 } ui_state_t;
 
 void ui_state_init(ui_state_t *state);

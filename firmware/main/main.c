@@ -21,7 +21,8 @@
 static const char *TAG = "obd_gauge";
 
 typedef enum {
-    OBD_CMD_CLEAR_DTCS = 1
+    OBD_CMD_CLEAR_DTCS = 1,
+    OBD_CMD_REFRESH_DTCS = 2
 } obd_cmd_t;
 
 static QueueHandle_t s_ui_mailbox = NULL;
@@ -58,11 +59,14 @@ static void obd_poller_task(void *arg) {
         obd_cmd_t cmd;
         if (xQueueReceive(s_obd_cmd_queue, &cmd, 0) == pdTRUE) {
             if (cmd == OBD_CMD_CLEAR_DTCS) {
-                ESP_LOGW(TAG, "User confirmed Mode 04 DTC clear -> sending request");
+                ESP_LOGW(TAG, "Mode 04 DTC clear requested -> sending to ECU");
                 bool cleared = false;
                 if (obd_poller_clear_dtcs(&poller, &cleared) == OBD_TELEM_OK && cleared) {
                     ESP_LOGI(TAG, "ECU confirmed DTCs cleared");
                 }
+            } else if (cmd == OBD_CMD_REFRESH_DTCS) {
+                ESP_LOGI(TAG, "On-demand Mode 03 + Mode 07 DTC scan requested");
+                (void)obd_poller_refresh_dtcs(&poller);
             }
         }
 
@@ -143,13 +147,39 @@ static void ui_task(void *arg) {
             manual_input_seen = true;
 #endif
             dirty = true;
-            if (ev == BOARD_INPUT_CW) {
+            if (ui_misfire_wizard_is_active(&ui_state.wizard)) {
+                ui_wizard_action_t act = UI_WIZ_ACT_NONE;
+                if (ev == BOARD_INPUT_CW) {
+                    ui_misfire_wizard_on_rotate(&ui_state.wizard, +1);
+                } else if (ev == BOARD_INPUT_CCW) {
+                    ui_misfire_wizard_on_rotate(&ui_state.wizard, -1);
+                } else if (ev == BOARD_INPUT_SHORT_PRESS) {
+                    act = ui_misfire_wizard_on_enter(&ui_state.wizard, &snap);
+                } else if (ev == BOARD_INPUT_LONG_PRESS) {
+                    act = ui_misfire_wizard_exit(&ui_state.wizard);
+                }
+
+                if (act == UI_WIZ_ACT_CLEAR_DTCS) {
+                    const obd_cmd_t cmd = OBD_CMD_CLEAR_DTCS;
+                    (void)xQueueSend(s_obd_cmd_queue, &cmd, 0);
+                } else if (act == UI_WIZ_ACT_REFRESH_DTCS) {
+                    const obd_cmd_t cmd = OBD_CMD_REFRESH_DTCS;
+                    (void)xQueueSend(s_obd_cmd_queue, &cmd, 0);
+                }
+            } else if (ev == BOARD_INPUT_CW) {
                 ui_state_next_screen(&ui_state);
             } else if (ev == BOARD_INPUT_CCW) {
                 ui_state_prev_screen(&ui_state);
             } else if (ev == BOARD_INPUT_SHORT_PRESS) {
                 if (ui_state.clear_state == UI_DTC_CLEAR_CONFIRM) {
                     ui_state_on_short_press(&ui_state);
+                } else if (ui_state.active_screen == UI_SCREEN_DTC_ALERTS) {
+                    const ui_wizard_action_t act =
+                        ui_misfire_wizard_start(&ui_state.wizard, &snap);
+                    if (act == UI_WIZ_ACT_REFRESH_DTCS) {
+                        const obd_cmd_t cmd = OBD_CMD_REFRESH_DTCS;
+                        (void)xQueueSend(s_obd_cmd_queue, &cmd, 0);
+                    }
                 } else {
                     ui_state_toggle_theme(&ui_state);
                 }

@@ -87,6 +87,7 @@ void ui_state_init(ui_state_t *state) {
     state->clear_state = UI_DTC_CLEAR_IDLE;
     state->theme_mode = UI_THEME_NIGHT;
     ui_state_reset_peaks(state);
+    ui_misfire_wizard_init(&state->wizard);
 }
 
 void ui_state_next_screen(ui_state_t *state) {
