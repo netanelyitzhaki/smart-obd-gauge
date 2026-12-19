@@ -422,6 +422,35 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
             lv_label_set_text(s_lbl_rpm_pk, "PK --");
         }
     } else if (state->active_screen == UI_SCREEN_DIAGNOSTICS) {
+        const bool trim_warn = (snap->alert_flags & OBD_ALERT_FUEL_TRIM_HIGH) != 0U;
+        const bool iat_warn = (snap->alert_flags & OBD_ALERT_IAT_HIGH) != 0U;
+
+        if (trim_warn && iat_warn) {
+            lv_label_set_text(s_diag_hdr, "WARN: FUEL TRIM + IAT HIGH!");
+            lv_obj_set_style_text_color(s_diag_hdr, lv_color_hex(t->red), LV_PART_MAIN);
+        } else if (trim_warn) {
+            lv_label_set_text(s_diag_hdr, "WARN: FUEL TRIM ANOMALY!");
+            lv_obj_set_style_text_color(s_diag_hdr, lv_color_hex(t->red), LV_PART_MAIN);
+        } else if (iat_warn) {
+            lv_label_set_text(s_diag_hdr, "WARN: INTAKE TEMP HIGH!");
+            lv_obj_set_style_text_color(s_diag_hdr, lv_color_hex(t->accent), LV_PART_MAIN);
+        } else {
+            lv_label_set_text(s_diag_hdr, "OBD-II LIVE  |  TELEMETRY");
+            lv_obj_set_style_text_color(s_diag_hdr, lv_color_hex(t->muted), LV_PART_MAIN);
+        }
+
+        const lv_color_t trim_col = lv_color_hex(trim_warn ? t->red : t->text);
+        const lv_color_t trim_bdr = lv_color_hex(trim_warn ? t->red : t->divider);
+        lv_obj_set_style_text_color(s_diag_vals[0], trim_col, LV_PART_MAIN);
+        lv_obj_set_style_border_color(s_diag_cards[0], trim_bdr, LV_PART_MAIN);
+        lv_obj_set_style_text_color(s_diag_vals[1], trim_col, LV_PART_MAIN);
+        lv_obj_set_style_border_color(s_diag_cards[1], trim_bdr, LV_PART_MAIN);
+
+        const lv_color_t iat_col = lv_color_hex(iat_warn ? t->accent : t->text);
+        const lv_color_t iat_bdr = lv_color_hex(iat_warn ? t->accent : t->divider);
+        lv_obj_set_style_text_color(s_diag_vals[2], iat_col, LV_PART_MAIN);
+        lv_obj_set_style_border_color(s_diag_cards[2], iat_bdr, LV_PART_MAIN);
+
         (void)snprintf(buf, sizeof(buf), "%+.1f%%", snap->stft_pct);
         lv_label_set_text(s_diag_vals[0], buf);
 
@@ -440,16 +469,30 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
         (void)snprintf(buf, sizeof(buf), "%.0f kPa", snap->map_kpa);
         lv_label_set_text(s_diag_vals[5], buf);
     } else if (state->active_screen == UI_SCREEN_DTC_ALERTS) {
-        if (snap->dtc_count == 0U) {
+        const size_t total_dtcs = snap->dtc_count + snap->pending_dtc_count;
+
+        if (total_dtcs == 0U) {
             lv_obj_set_style_bg_color(s_dtc_header, lv_color_hex(t->green), LV_PART_MAIN);
-            lv_label_set_text(s_lbl_dtc_header, "0 ACTIVE DTCs");
+            lv_label_set_text(s_lbl_dtc_header, "0 ACTIVE / PENDING DTCs");
             lv_obj_clear_flag(s_lbl_dtc_empty, LV_OBJ_FLAG_HIDDEN);
             lv_obj_add_flag(s_dtc_footer, LV_OBJ_FLAG_HIDDEN);
         } else {
-            lv_obj_set_style_bg_color(s_dtc_header, lv_color_hex(t->red), LV_PART_MAIN);
-            (void)snprintf(buf, sizeof(buf), "%u ACTIVE DTC%s",
-                           (unsigned)snap->dtc_count,
-                           (snap->dtc_count == 1U) ? "" : "s");
+            if (snap->dtc_count > 0U && snap->pending_dtc_count > 0U) {
+                lv_obj_set_style_bg_color(s_dtc_header, lv_color_hex(t->red), LV_PART_MAIN);
+                (void)snprintf(buf, sizeof(buf), "%u STORED  |  %u PENDING",
+                               (unsigned)snap->dtc_count,
+                               (unsigned)snap->pending_dtc_count);
+            } else if (snap->dtc_count > 0U) {
+                lv_obj_set_style_bg_color(s_dtc_header, lv_color_hex(t->red), LV_PART_MAIN);
+                (void)snprintf(buf, sizeof(buf), "%u STORED DTC%s",
+                               (unsigned)snap->dtc_count,
+                               (snap->dtc_count == 1U) ? "" : "s");
+            } else {
+                lv_obj_set_style_bg_color(s_dtc_header, lv_color_hex(t->accent), LV_PART_MAIN);
+                (void)snprintf(buf, sizeof(buf), "%u PENDING DTC%s",
+                               (unsigned)snap->pending_dtc_count,
+                               (snap->pending_dtc_count == 1U) ? "" : "s");
+            }
             lv_label_set_text(s_lbl_dtc_header, buf);
             lv_obj_add_flag(s_lbl_dtc_empty, LV_OBJ_FLAG_HIDDEN);
             lv_obj_clear_flag(s_dtc_footer, LV_OBJ_FLAG_HIDDEN);
@@ -465,15 +508,25 @@ void ui_screens_render(const obd_telemetry_snapshot_t *snap, const ui_state_t *s
             }
         }
 
-        for (size_t i = 0U; i < OBD_TELEMETRY_MAX_DTCS; ++i) {
-            if (i < snap->dtc_count) {
-                (void)snprintf(buf, sizeof(buf), "[%s]", snap->dtcs[i].code);
-                lv_label_set_text(s_lbl_dtc_code[i], buf);
-                lv_label_set_text(s_lbl_dtc_desc[i], ui_dtc_lookup_description(snap->dtcs[i].code));
-                lv_obj_clear_flag(s_dtc_rows[i], LV_OBJ_FLAG_HIDDEN);
-            } else {
-                lv_obj_add_flag(s_dtc_rows[i], LV_OBJ_FLAG_HIDDEN);
-            }
+        size_t row = 0U;
+        for (size_t i = 0U; i < snap->dtc_count && row < OBD_TELEMETRY_MAX_DTCS; ++i, ++row) {
+            (void)snprintf(buf, sizeof(buf), "[%s]", snap->dtcs[i].code);
+            lv_label_set_text(s_lbl_dtc_code[row], buf);
+            lv_obj_set_style_text_color(s_lbl_dtc_code[row], lv_color_hex(t->red), LV_PART_MAIN);
+            lv_label_set_text(s_lbl_dtc_desc[row], ui_dtc_lookup_description(snap->dtcs[i].code));
+            lv_obj_clear_flag(s_dtc_rows[row], LV_OBJ_FLAG_HIDDEN);
+        }
+        for (size_t i = 0U; i < snap->pending_dtc_count && row < OBD_TELEMETRY_MAX_DTCS; ++i, ++row) {
+            (void)snprintf(buf, sizeof(buf), "*%s", snap->pending_dtcs[i].code);
+            lv_label_set_text(s_lbl_dtc_code[row], buf);
+            lv_obj_set_style_text_color(s_lbl_dtc_code[row], lv_color_hex(t->accent), LV_PART_MAIN);
+            (void)snprintf(buf, sizeof(buf), "(PND) %s",
+                           ui_dtc_lookup_description(snap->pending_dtcs[i].code));
+            lv_label_set_text(s_lbl_dtc_desc[row], buf);
+            lv_obj_clear_flag(s_dtc_rows[row], LV_OBJ_FLAG_HIDDEN);
+        }
+        for (; row < OBD_TELEMETRY_MAX_DTCS; ++row) {
+            lv_obj_add_flag(s_dtc_rows[row], LV_OBJ_FLAG_HIDDEN);
         }
     }
 }

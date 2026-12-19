@@ -126,8 +126,29 @@ static void handle_mode04(obd_mock_ecu_t *ecu) {
     init_resp_frame(&resp);
 
     ecu->dtc_count = 0U;
+    ecu->pending_dtc_count = 0U;
     resp.data[0] = 0x01U;
     resp.data[1] = 0x44U;
+
+    ecu->pending_resp = resp;
+    ecu->has_pending_resp = true;
+}
+
+static void handle_mode07(obd_mock_ecu_t *ecu) {
+    obd_can_frame_t resp;
+    init_resp_frame(&resp);
+
+    const size_t count = (ecu->pending_dtc_count > OBD_MOCK_MAX_DTCS)
+                             ? OBD_MOCK_MAX_DTCS
+                             : ecu->pending_dtc_count;
+    resp.data[0] = (uint8_t)(2U + (2U * count));
+    resp.data[1] = 0x47U;
+    resp.data[2] = (uint8_t)count;
+
+    for (size_t i = 0U; i < count; ++i) {
+        resp.data[3U + (2U * i)] = ecu->pending_dtc_bytes[i][0];
+        resp.data[4U + (2U * i)] = ecu->pending_dtc_bytes[i][1];
+    }
 
     ecu->pending_resp = resp;
     ecu->has_pending_resp = true;
@@ -161,6 +182,8 @@ static obd_transport_status_t mock_send(void *ctx, const obd_can_frame_t *frame,
         handle_mode03(ecu);
     } else if (mode == 0x04U && pci_len >= 1U) {
         handle_mode04(ecu);
+    } else if (mode == 0x07U && pci_len >= 1U) {
+        handle_mode07(ecu);
     }
 
     return OBD_TRANSPORT_OK;
@@ -205,12 +228,17 @@ void obd_mock_ecu_init(obd_mock_ecu_t *ecu, obd_transport_t *out_transport) {
     ecu->ltft_pct = -0.78125f;
     ecu->throttle_pct = 28.0f;
 
-    /* Default active DTCs: P0171 and P0300 */
+    /* Default stored DTCs: P0171 and P0300 */
     ecu->dtc_bytes[0][0] = 0x01U;
     ecu->dtc_bytes[0][1] = 0x71U;
     ecu->dtc_bytes[1][0] = 0x03U;
     ecu->dtc_bytes[1][1] = 0x00U;
     ecu->dtc_count = 2U;
+
+    /* Default pending DTC (Mode 07): P0302 (Cylinder 2 Misfire) */
+    ecu->pending_dtc_bytes[0][0] = 0x03U;
+    ecu->pending_dtc_bytes[0][1] = 0x02U;
+    ecu->pending_dtc_count = 1U;
 
     ecu->ecu_awake = true;
     ecu->has_pending_resp = false;

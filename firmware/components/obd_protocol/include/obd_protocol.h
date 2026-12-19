@@ -45,6 +45,7 @@ typedef struct {
 obd_status_t obd_build_pid_request(obd_pid_t pid, obd_can_frame_t *out_frame);
 obd_status_t obd_build_mode03_request(obd_can_frame_t *out_frame);
 obd_status_t obd_build_mode04_request(obd_can_frame_t *out_frame);
+obd_status_t obd_build_mode07_request(obd_can_frame_t *out_frame);
 
 obd_status_t obd_decode_pid_response(const obd_can_frame_t *frame,
                                      obd_pid_t *out_pid,
@@ -53,6 +54,11 @@ obd_status_t obd_decode_pid_response(const obd_can_frame_t *frame,
 obd_status_t obd_decode_dtc_bytes(uint8_t hi, uint8_t lo, obd_dtc_t *out_dtc);
 
 obd_status_t obd_decode_mode03_single_frame(const obd_can_frame_t *frame,
+                                            obd_dtc_t *out_dtcs,
+                                            size_t max_dtcs,
+                                            size_t *out_count);
+
+obd_status_t obd_decode_mode07_single_frame(const obd_can_frame_t *frame,
                                             obd_dtc_t *out_dtcs,
                                             size_t max_dtcs,
                                             size_t *out_count);

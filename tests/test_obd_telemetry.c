@@ -74,26 +74,43 @@ static void test_alerts_and_dtc_lifecycle(void) {
     assert((snap.alert_flags & OBD_ALERT_VOLT_LOW) != 0U);
     assert((snap.alert_flags & OBD_ALERT_DTC_ACTIVE) == 0U);
 
-    /* Read active DTCs -> activates DTC alert flag */
+    /* Read active + pending DTCs -> activates DTC & PENDING alert flags */
     assert(obd_poller_refresh_dtcs(&poller) == OBD_TELEM_OK);
     assert(obd_poller_get_snapshot(&poller, &snap) == OBD_TELEM_OK);
     assert(snap.dtc_count == 2U);
     assert(strcmp(snap.dtcs[0].code, "P0171") == 0);
     assert(strcmp(snap.dtcs[1].code, "P0300") == 0);
+    assert(snap.pending_dtc_count == 1U);
+    assert(strcmp(snap.pending_dtcs[0].code, "P0302") == 0);
     assert((snap.alert_flags & OBD_ALERT_DTC_ACTIVE) != 0U);
+    assert((snap.alert_flags & OBD_ALERT_PENDING_DTC) != 0U);
 
-    /* Clear DTCs -> removes only the DTC flag */
+    /* Clear DTCs -> removes both stored and pending DTC flags */
     bool cleared = false;
     assert(obd_poller_clear_dtcs(&poller, &cleared) == OBD_TELEM_OK);
     assert(cleared == true);
     assert(obd_poller_get_snapshot(&poller, &snap) == OBD_TELEM_OK);
     assert(snap.dtc_count == 0U);
+    assert(snap.pending_dtc_count == 0U);
     assert((snap.alert_flags & OBD_ALERT_DTC_ACTIVE) == 0U);
+    assert((snap.alert_flags & OBD_ALERT_PENDING_DTC) == 0U);
     assert((snap.alert_flags & OBD_ALERT_COOLANT_HIGH) != 0U);
 
-    /* Return coolant and voltage to normal -> all alerts clear */
+    /* Trigger live sensor anomalies: Fuel Trim (|STFT+LTFT| >= 15%) and High IAT (>= 65 C) */
     ecu.coolant_c = 90.0f;
     ecu.voltage_v = 14.1f;
+    ecu.stft_pct = 12.0f;
+    ecu.ltft_pct = 8.0f;
+    ecu.intake_c = 70.0f;
+    assert(obd_poller_step(&poller) == OBD_TELEM_OK);
+    assert(obd_poller_get_snapshot(&poller, &snap) == OBD_TELEM_OK);
+    assert((snap.alert_flags & OBD_ALERT_FUEL_TRIM_HIGH) != 0U);
+    assert((snap.alert_flags & OBD_ALERT_IAT_HIGH) != 0U);
+
+    /* Return all sensors to normal -> all alerts clear */
+    ecu.stft_pct = 1.0f;
+    ecu.ltft_pct = -1.0f;
+    ecu.intake_c = 32.0f;
     assert(obd_poller_step(&poller) == OBD_TELEM_OK);
     assert(obd_poller_get_snapshot(&poller, &snap) == OBD_TELEM_OK);
     assert(snap.alert_flags == OBD_ALERT_NONE);

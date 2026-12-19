@@ -11,10 +11,13 @@
 #define OBD_TELEMETRY_MAX_DTCS 4U
 
 /* Alert bitmask flags */
-#define OBD_ALERT_NONE         0x00U
-#define OBD_ALERT_COOLANT_HIGH (1U << 0U)
-#define OBD_ALERT_VOLT_LOW     (1U << 1U)
-#define OBD_ALERT_DTC_ACTIVE   (1U << 2U)
+#define OBD_ALERT_NONE           0x00U
+#define OBD_ALERT_COOLANT_HIGH   (1U << 0U)
+#define OBD_ALERT_VOLT_LOW       (1U << 1U)
+#define OBD_ALERT_DTC_ACTIVE     (1U << 2U)
+#define OBD_ALERT_PENDING_DTC    (1U << 3U)
+#define OBD_ALERT_FUEL_TRIM_HIGH (1U << 4U)
+#define OBD_ALERT_IAT_HIGH       (1U << 5U)
 
 typedef enum {
     OBD_TELEM_OK = 0,
@@ -36,6 +39,8 @@ typedef struct {
     float coolant_warn_c;
     float volt_low_warn_v;
     float baro_kpa;
+    float fuel_trim_warn_pct;
+    float iat_warn_c;
 } obd_poller_config_t;
 
 typedef struct {
@@ -55,13 +60,17 @@ typedef struct {
     float engine_load_pct;
     float throttle_pct;
 
-    /* Screen 3: DTCs */
+    /* Screen 3: DTCs (Mode 03 Stored + Mode 07 Pending) */
     obd_dtc_t dtcs[OBD_TELEMETRY_MAX_DTCS];
     size_t dtc_count;
+    obd_dtc_t pending_dtcs[OBD_TELEMETRY_MAX_DTCS];
+    size_t pending_dtc_count;
 
     /* Status & Alerts */
     bool has_coolant;
     bool has_voltage;
+    bool has_fuel_trim;
+    bool has_intake;
     uint8_t alert_flags;
     obd_link_state_t link_state;
     uint32_t sample_seq;

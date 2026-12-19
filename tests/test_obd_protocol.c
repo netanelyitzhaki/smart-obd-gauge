@@ -30,6 +30,12 @@ static void test_build_requests(void) {
     assert(req.id == OBD_CAN_REQ_ID && req.dlc == 8U);
     assert(req.data[0] == 0x01U && req.data[1] == 0x04U && req.data[2] == 0x55U);
     assert(obd_build_mode04_request(NULL) == OBD_ERR_NULL_ARG);
+
+    /* Mode 07 pending DTCs request */
+    assert(obd_build_mode07_request(&req) == OBD_OK);
+    assert(req.id == OBD_CAN_REQ_ID && req.dlc == 8U);
+    assert(req.data[0] == 0x01U && req.data[1] == 0x07U && req.data[2] == 0x55U);
+    assert(obd_build_mode07_request(NULL) == OBD_ERR_NULL_ARG);
 }
 
 static void test_decode_driving_pids(void) {
@@ -123,6 +129,15 @@ static void test_decode_dtcs_and_clear_ack(void) {
     obd_dtc_t u_code;
     assert(obd_decode_dtc_bytes(0xC1U, 0x00U, &u_code) == OBD_OK);
     assert(strcmp(u_code.code, "U0100") == 0);
+
+    /* Mode 07 pending DTCs response (0x47): P0302 */
+    const obd_can_frame_t f_pend = {0x7E8U, 8U, {0x04, 0x47, 0x01, 0x03, 0x02, 0x55, 0x55, 0x55}};
+    obd_dtc_t pend_dtcs[2];
+    size_t pend_count = 0U;
+    assert(obd_decode_mode07_single_frame(&f_pend, pend_dtcs, 2U, &pend_count) == OBD_OK);
+    assert(pend_count == 1U);
+    assert(strcmp(pend_dtcs[0].code, "P0302") == 0);
+    assert(obd_decode_mode07_single_frame(&f_dtcs, pend_dtcs, 2U, &pend_count) == OBD_ERR_INVALID_FRAME);
 
     /* Mode 04 clear confirmation (0x44) */
     const obd_can_frame_t f_ack = {0x7E8U, 8U, {0x01, 0x44, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55}};

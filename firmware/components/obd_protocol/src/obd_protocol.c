@@ -3,10 +3,12 @@
 #define OBD_MODE_CURRENT_DATA  0x01U
 #define OBD_MODE_STORED_DTCS   0x03U
 #define OBD_MODE_CLEAR_DTCS    0x04U
+#define OBD_MODE_PENDING_DTCS  0x07U
 
 #define OBD_RESP_CURRENT_DATA  0x41U
 #define OBD_RESP_STORED_DTCS   0x43U
 #define OBD_RESP_CLEAR_DTCS    0x44U
+#define OBD_RESP_PENDING_DTCS  0x47U
 
 #define OBD_PADDING_BYTE       0x55U
 
@@ -51,6 +53,10 @@ obd_status_t obd_build_mode03_request(obd_can_frame_t *out_frame) {
 
 obd_status_t obd_build_mode04_request(obd_can_frame_t *out_frame) {
     return build_mode_only_request(OBD_MODE_CLEAR_DTCS, out_frame);
+}
+
+obd_status_t obd_build_mode07_request(obd_can_frame_t *out_frame) {
+    return build_mode_only_request(OBD_MODE_PENDING_DTCS, out_frame);
 }
 
 obd_status_t obd_decode_pid_response(const obd_can_frame_t *frame,
@@ -140,7 +146,8 @@ obd_status_t obd_decode_dtc_bytes(uint8_t hi, uint8_t lo, obd_dtc_t *out_dtc) {
     return OBD_OK;
 }
 
-obd_status_t obd_decode_mode03_single_frame(const obd_can_frame_t *frame,
+static obd_status_t decode_dtc_single_frame(const obd_can_frame_t *frame,
+                                            uint8_t expected_resp_mode,
                                             obd_dtc_t *out_dtcs,
                                             size_t max_dtcs,
                                             size_t *out_count) {
@@ -157,7 +164,7 @@ obd_status_t obd_decode_mode03_single_frame(const obd_can_frame_t *frame,
         return OBD_ERR_INVALID_FRAME;
     }
 
-    if (frame->data[1] != OBD_RESP_STORED_DTCS) {
+    if (frame->data[1] != expected_resp_mode) {
         return OBD_ERR_INVALID_FRAME;
     }
 
@@ -177,6 +184,20 @@ obd_status_t obd_decode_mode03_single_frame(const obd_can_frame_t *frame,
 
     *out_count = num_dtcs;
     return OBD_OK;
+}
+
+obd_status_t obd_decode_mode03_single_frame(const obd_can_frame_t *frame,
+                                            obd_dtc_t *out_dtcs,
+                                            size_t max_dtcs,
+                                            size_t *out_count) {
+    return decode_dtc_single_frame(frame, OBD_RESP_STORED_DTCS, out_dtcs, max_dtcs, out_count);
+}
+
+obd_status_t obd_decode_mode07_single_frame(const obd_can_frame_t *frame,
+                                            obd_dtc_t *out_dtcs,
+                                            size_t max_dtcs,
+                                            size_t *out_count) {
+    return decode_dtc_single_frame(frame, OBD_RESP_PENDING_DTCS, out_dtcs, max_dtcs, out_count);
 }
 
 bool obd_is_mode04_ack(const obd_can_frame_t *frame) {

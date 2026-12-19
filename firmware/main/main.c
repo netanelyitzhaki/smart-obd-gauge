@@ -157,7 +157,7 @@ static void ui_task(void *arg) {
                 if (ui_state.active_screen == UI_SCREEN_DRIVING) {
                     ui_state_reset_peaks(&ui_state);
                     ESP_LOGI(TAG, "Session peak values reset by user");
-                } else if (ui_state_on_long_press(&ui_state, snap.dtc_count)) {
+                } else if (ui_state_on_long_press(&ui_state, snap.dtc_count + snap.pending_dtc_count)) {
                     const obd_cmd_t cmd = OBD_CMD_CLEAR_DTCS;
                     (void)xQueueSend(s_obd_cmd_queue, &cmd, 0);
                 }

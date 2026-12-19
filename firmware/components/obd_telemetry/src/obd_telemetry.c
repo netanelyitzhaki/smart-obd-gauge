@@ -19,6 +19,25 @@ static void evaluate_alerts(obd_poller_t *poller) {
         flags |= (uint8_t)OBD_ALERT_DTC_ACTIVE;
     }
 
+    if (poller->snapshot.pending_dtc_count > 0U) {
+        flags |= (uint8_t)OBD_ALERT_PENDING_DTC;
+    }
+
+    if (poller->snapshot.has_fuel_trim && poller->config.fuel_trim_warn_pct > 0.0f) {
+        float total_trim = poller->snapshot.stft_pct + poller->snapshot.ltft_pct;
+        if (total_trim < 0.0f) {
+            total_trim = -total_trim;
+        }
+        if (total_trim >= poller->config.fuel_trim_warn_pct) {
+            flags |= (uint8_t)OBD_ALERT_FUEL_TRIM_HIGH;
+        }
+    }
+
+    if (poller->snapshot.has_intake && poller->config.iat_warn_c > 0.0f &&
+        poller->snapshot.intake_c >= poller->config.iat_warn_c) {
+        flags |= (uint8_t)OBD_ALERT_IAT_HIGH;
+    }
+
     poller->snapshot.alert_flags = flags;
 }
 
@@ -50,9 +69,11 @@ static bool poll_single_pid(obd_poller_t *poller, obd_pid_t pid) {
             break;
         case OBD_PID_STFT_BANK1:
             poller->snapshot.stft_pct = value;
+            poller->snapshot.has_fuel_trim = true;
             break;
         case OBD_PID_LTFT_BANK1:
             poller->snapshot.ltft_pct = value;
+            poller->snapshot.has_fuel_trim = true;
             break;
         case OBD_PID_MAP_KPA:
             poller->snapshot.map_kpa = value;
@@ -68,6 +89,7 @@ static bool poll_single_pid(obd_poller_t *poller, obd_pid_t pid) {
             break;
         case OBD_PID_INTAKE_TEMP:
             poller->snapshot.intake_c = value;
+            poller->snapshot.has_intake = true;
             break;
         case OBD_PID_THROTTLE_POS:
             poller->snapshot.throttle_pct = value;
@@ -91,6 +113,8 @@ obd_poller_config_t obd_poller_default_config(void) {
     cfg.coolant_warn_c = 105.0f;
     cfg.volt_low_warn_v = 12.6f;
     cfg.baro_kpa = OBD_STD_BARO_KPA;
+    cfg.fuel_trim_warn_pct = 15.0f;
+    cfg.iat_warn_c = 65.0f;
     return cfg;
 }
 
@@ -196,6 +220,21 @@ obd_telemetry_status_t obd_poller_refresh_dtcs(obd_poller_t *poller) {
         poller->snapshot.dtcs[i] = temp_dtcs[i];
     }
     poller->snapshot.dtc_count = count;
+
+    /* Also query Mode 07 (Pending DTCs); graceful fallback if ECU does not reply */
+    size_t pending_count = 0U;
+    obd_dtc_t temp_pending[OBD_TELEMETRY_MAX_DTCS];
+    if (obd_build_mode07_request(&req) == OBD_OK &&
+        obd_transport_transact(poller->transport, &req, &resp, poller->config.timeout_ms) == OBD_TRANSPORT_OK &&
+        obd_decode_mode07_single_frame(&resp, temp_pending, OBD_TELEMETRY_MAX_DTCS, &pending_count) == OBD_OK) {
+        for (size_t i = 0U; i < pending_count; ++i) {
+            poller->snapshot.pending_dtcs[i] = temp_pending[i];
+        }
+        poller->snapshot.pending_dtc_count = pending_count;
+    } else {
+        poller->snapshot.pending_dtc_count = 0U;
+    }
+
     evaluate_alerts(poller);
     return OBD_TELEM_OK;
 }
@@ -220,6 +259,7 @@ obd_telemetry_status_t obd_poller_clear_dtcs(obd_poller_t *poller, bool *out_cle
 
     if (obd_is_mode04_ack(&resp)) {
         poller->snapshot.dtc_count = 0U;
+        poller->snapshot.pending_dtc_count = 0U;
         *out_cleared = true;
         evaluate_alerts(poller);
         return OBD_TELEM_OK;

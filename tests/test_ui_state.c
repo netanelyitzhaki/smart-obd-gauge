@@ -83,6 +83,10 @@ static void test_day_night_theme_hysteresis(void) {
 static void test_dtc_lookup(void) {
     assert(strcmp(ui_dtc_lookup_description("P0171"), "System Too Lean (Bank 1)") == 0);
     assert(strcmp(ui_dtc_lookup_description("P0300"), "Random Misfire Detected") == 0);
+    assert(strcmp(ui_dtc_lookup_description("P0304"), "Cyl 4 Misfire Detected") == 0);
+    assert(strcmp(ui_dtc_lookup_description("P0352"), "Ign Coil B (Cyl 2) Fault") == 0);
+    assert(strcmp(ui_dtc_lookup_description("P0399"), "Ignition/Misfire Fault") == 0);
+    assert(strcmp(ui_dtc_lookup_description("U0199"), "Network/CAN Comm Fault") == 0);
     assert(strcmp(ui_dtc_lookup_description("P9999"), "Stored Trouble Code") == 0);
     assert(strcmp(ui_dtc_lookup_description(NULL), "Unknown Trouble Code") == 0);
 }

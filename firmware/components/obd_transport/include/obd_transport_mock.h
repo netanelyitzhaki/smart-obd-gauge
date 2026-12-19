@@ -22,9 +22,13 @@ typedef struct {
     float ltft_pct;
     float throttle_pct;
 
-    /* Stored DTCs (raw 2-byte SAE J2012 pairs) */
+    /* Stored DTCs (Mode 03, raw 2-byte SAE J2012 pairs) */
     uint8_t dtc_bytes[OBD_MOCK_MAX_DTCS][2];
     size_t dtc_count;
+
+    /* Pending DTCs (Mode 07, raw 2-byte SAE J2012 pairs) */
+    uint8_t pending_dtc_bytes[OBD_MOCK_MAX_DTCS][2];
+    size_t pending_dtc_count;
 
     /* Simulation state */
     bool ecu_awake;
